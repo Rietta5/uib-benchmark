@@ -1,0 +1,25 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "uib-iqa"
+version = "1.0.0"
+description = "UIB, the Unified IQA Benchmark: full-reference image-quality databases on a common scale, a downloader and a test protocol"
+readme = "README.md"
+license = {text = "MIT"}
+requires-python = ">=3.9"
+dependencies = ["numpy", "pandas", "scipy", "pillow"]
+
+[project.optional-dependencies]
+test = ["pytest"]
+torch = ["torch"]
+
+[project.scripts]
+uib = "uib.cli:main"
+
+[tool.setuptools]
+packages = ["uib"]
+
+[tool.setuptools.package-data]
+uib = ["data/*"]

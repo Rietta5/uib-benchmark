@@ -1,0 +1,124 @@
+{
+ "tid2013": {},
+ "live": {
+  "validation": {
+   "a_ours": 0.036341102691490317,
+   "a_ours_ci": [
+    0.029954068326746706,
+    0.04233691155813374
+   ],
+   "a_upiq": 0.0483948916357,
+   "types": [
+    "Additive Gaussian noise",
+    "Gaussian blur",
+    "JPEG compression",
+    "JPEG2000 compression"
+   ],
+   "r_ours_vs_upiq": 0.9922553377926833
+  },
+  "se_slope": 0.06579488788329385
+ },
+ "kadid10k": {
+  "a": 1.230251782452568,
+  "a_ci": [
+   1.1202960033366587,
+   1.4362310186812282
+  ],
+  "types": [
+   "Additive Gaussian noise",
+   "Change of colour saturation",
+   "Colour quantization with dither",
+   "Contrast change",
+   "Gaussian blur",
+   "Image denoising",
+   "Impulse noise",
+   "JPEG compression",
+   "JPEG2000 compression",
+   "Mean shift",
+   "Multiplicative Gaussian noise",
+   "Noise in colour components",
+   "Non-eccentricity pattern noise",
+   "Quantization noise"
+  ],
+  "rmse": "native"
+ },
+ "csiq": {
+  "a": 5.744193567726393,
+  "a_ci": [
+   4.8928561005846225,
+   6.986404012819913
+  ],
+  "types": [
+   "Additive Gaussian noise",
+   "Contrast change",
+   "Gaussian blur",
+   "JPEG compression",
+   "JPEG2000 compression"
+  ],
+  "rmse": "native"
+ },
+ "raid": {
+  "a": 0.8485257151566742,
+  "a_ci": [
+   0.7251652003639525,
+   0.9465910123767134
+  ],
+  "types": [
+   "Additive Gaussian noise"
+  ],
+  "anchor": "max (equal appearance)",
+  "a_max_point": 0.7812229805482679,
+  "a_equal_rmse": 0.36475980851796186,
+  "a_equal_rmse_ci": [
+   0.3043181257777738,
+   0.43622204173667756
+  ],
+  "rmse": "native"
+ },
+ "pieapp": {
+  "a": 0.7320605202365451,
+  "a_ci": [
+   0.564233289477041,
+   0.8692476576018938
+  ],
+  "types": [
+   "Additive Gaussian noise",
+   "JPEG2000 compression"
+  ],
+  "rmse": "native"
+ },
+ "cidiq_50": {},
+ "cidiq_100": {},
+ "konfig": {
+  "a": 0.9884901644099318,
+  "a_ci": [
+   0.7652795177518952,
+   1.3914870382538813
+  ],
+  "types": [
+   "JPEG2000 compression",
+   "Multiplicative Gaussian noise"
+  ],
+  "rmse": "native"
+ },
+ "tid2008": {},
+ "pipal": {},
+ "cifar30": {},
+ "cceid": {},
+ "cidgd": {
+  "a": 0.7598855604573769,
+  "a_ci": [
+   0.592605791650677,
+   0.9593845898544328
+  ],
+  "a_ci_with_raid": [
+   0.5770305157454089,
+   1.0006854910362961
+  ],
+  "types": [
+   "Rotation"
+  ],
+  "via": "raid, equal angle",
+  "a_equal_rmse": 2.862145117820902
+ }
+}

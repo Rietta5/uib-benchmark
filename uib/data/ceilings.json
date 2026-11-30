@@ -1,0 +1,15 @@
+{
+ "k_se": 0.134855365668395,
+ "s_u": 0.18834459313916707,
+ "s_v": 0.08490168973125889,
+ "s_a": 0.0,
+ "n_observers": {
+  "kadid10k": 30,
+  "tid2013": 30,
+  "live": 24,
+  "csiq": 6,
+  "cidgd": 15
+ },
+ "n_observers_default": 24,
+ "note": "k_se: se = k sd(R) where a database releases no error. s_u, s_v, s_a: disagreement between experiments (log R per database x type, log R and offset per database x photograph x type). n_observers: observers per image for the single-observer baseline (default for the others)."
+}

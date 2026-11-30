@@ -1,0 +1,217 @@
+# UIB: the Unified IQA Benchmark
+
+Code and labels of the paper
+
+> N. Alabau-Bosque, [co-authors], V. Laparra, J. Malo. *The Unified IQA Benchmark: a common scale, ceilings and
+> evaluation by components for full-reference image quality databases.* Displays (submitted), 2026. arXiv: [forthcoming].
+
+The UIB joins 14 subjective full-reference image-quality databases and BAPPS into one table with two levels of
+comparability, and proposes a protocol to test a model on it. This repository lets you
+
+1. **build the UIB**: download every database from its original source, verify it and load it with its labels,
+   level A on the common JOD scale and level B as orderings;
+2. **test a model** with the protocol of the paper, and compare it with the 21 metrics and the three trained
+   combinations of the paper, whose scores are included.
+
+**No image and no score of the databases is redistributed here** except our own labels (alignment, cells, splits).
+The downloader fetches each database from its authors (or from a public mirror when the original server is down or needs
+a browser), prints its terms of use, and converts it locally. The databases keep their own licenses (see below).
+
+```bash
+pip install -e .                       # Python >= 3.9: numpy, pandas, scipy, pillow
+uib info                               # databases, licenses, what is in your cache
+uib download                           # everything (about 25 GB of archives); or --db tid2013,csiq
+uib evaluate --metric examples/psnr_metric.py:psnr_distance
+uib baselines                          # the metrics of the paper with the same protocol
+```
+
+## What the UIB is
+
+**Level A, one scale.** Databases whose scores have a true zero at the undistorted photograph and several distortion
+amplitudes are put on the JOD scale of UPIQ (Mikhailiuk et al. 2021), where TID2013 and LIVE were realigned with
+cross-database comparisons and the photograph is at 0 JOD. Because the zero is shared, the only unknown of another
+database is its unit: `R = a s`, with `s` its released score. `a` is fitted on the distortion types it shares with
+TID2013 at equal RMSE on the released images (RAID at equal appearance of its maximum noise, CID:GD through the
+rotations of RAID at equal angle). Level-A data can be pooled across databases.
+
+**Level B, orderings.** Databases without a zero or without a common unit keep only their orderings: correlations within
+each database, never pooled. They are an external test of what is learnt or selected on level A, with other scales,
+protocols and distortions.
+
+| Database | Level | Images | Refs | Types | Score | ppd | a |
+|---|---|---:|---:|---:|---|---:|---:|
+| TID2013 | A | 3 000 | 25 | 24 | JOD (UPIQ) | 31 | UPIQ |
+| LIVE | A | 779 | 29 | 5 | JOD (UPIQ) | 30 | UPIQ |
+| KADID-10k | A | 9 805 | 81 | 25 | 5 − DMOS (minus its zero-amplitude images) | ? | 1.23 |
+| CSIQ | A | 866 | 30 | 6 | DMOS | 45 | 5.74 |
+| RAID | A | 864 | 24 | 4 | MLDS ψ/σ | 63 | 0.85 |
+| PieAPP (test) | A | 600 | 40 | 31 | Bradley–Terry | ? | 0.73 |
+| KonFiG-IQA | A | 1 140 | 10 | 8 | JND (Thurstone) | ? | 0.99 |
+| CID:GD | A | 392 | 49 | 4 | z-score | ? | 0.76 |
+| TID2008 | B | 1 700 | 25 | 17 | 9 − MOS | 31? | – |
+| PIPAL (public training set) | B | 23 200 | 200 | 7 | Elo | ? | – |
+| CID:IQ 50 cm | B | 690 | 23 | 6 | MOS | 32 | – |
+| CID:IQ 100 cm | B | 690 | 23 | 6 | MOS | 63 | – |
+| CIFAR-30 | B | 300 | 30 | 1 | wins (5 observers) | ? | – |
+| CCEID | B | 104 | 26 | 4 | z-score (signed preference) | ? | – |
+| BAPPS 2AFC (validation) | B | 36 344 triplets | – | 6 sets | fraction of judges | ? | – |
+| BAPPS JND (validation) | B | 9 600 pairs | – | 2 sets | fraction "same" | ? | – |
+
+`uib.load_alignment()` gives the factors with their 95% intervals and the validation on LIVE.
+
+**Images as released.** Every database is used at the size its authors released, without resampling: the viewing
+distance differs between experiments and is explained, not corrected. The column `ppd` holds the pixels per degree of
+the experiment (empty when it was not controlled, as in crowdsourcing); a model receives it, or 32 when unknown. CID:IQ
+at 50 and 100 cm are the same images seen from two distances. `--sizes 0.5,1,2` tests a model at other sizes.
+
+**Cells.** A cell is one distortion type at one amplitude level. On level A the levels of a canonical type shared by
+several databases are merged when their RMSE agrees within a factor 1.2 (two levels of the same database are never
+merged), so a cell pools photographs of several experiments. Within a cell only the image changes.
+
+**Splits by photograph.** The same Kodak photograph appears in TID2013, TID2008, RAID and LIVE, and 23 photographs of
+CID:GD are those of CID:IQ: the column `photo` identifies photographs across databases and the 80/20 train/test split is
+a hash of it, so a photograph never appears on both sides. BAPPS keeps its official split.
+
+**Ceilings.** The measurement noise limits any correlation: reliability = 1 − mean(se²)/var(R), r_max = √reliability
+(median over groups). Where a database releases no error (CSIQ, PieAPP, KonFiG-IQA, CID:GD) it is imputed as k sd(R).
+A second ceiling adds the disagreement between experiments measured on every anchor between databases.
+
+Label columns (`uib.load_labels()`): `database, level_AB, image, reference, ref_id, photo, type, canon_type` (the name of
+the TID2013 type when the distortion is the same), `level, rmse` (on the released pixels), `response` (level A: JOD,
+larger = worse; level B: the native score oriented so that larger = worse), `response_native, se, se_native,
+ppd_native, ppd_known, ppd, split, cell, microcell` (database × type × level), and, added on loading, `canon_or_type`
+and `se_imp` (standard error, imputed where missing).
+
+## Downloading
+
+```bash
+uib download                               # everything except the BAPPS training split
+uib download --db cidiq                    # aliases: cidiq = cidiq_50,cidiq_100; upiq = tid2013,live
+uib download --db tid2013 --archive ~/Downloads/upiq_dataset.zip   # a local archive or folder (manual steps)
+uib download --root /data/uib              # or export UIB_ROOT=/data/uib (default ~/.cache/uib)
+```
+
+For each database the downloader tries the official source, then a mirror; checks the archive hash when known; writes
+every image named in the labels as PNG with the decoded pixels of the source; checks that no file is missing and that
+the pixels of 8 files per database equal ours; and writes `COMPLETE.json`. If no source works it says what to do by
+hand and continues. Archives stay in `<root>/_downloads` (`--delete-archives` to remove them).
+
+| Database | Source | License or terms |
+|---|---|---|
+| TID2013, LIVE | UPIQ, doi:10.17863/CAM.68372 (mirror: pyiqa on Hugging Face) | CC BY 4.0 (UPIQ); cite TID2013; LIVE copyright notice |
+| KADID-10k | database.mmsp-kn.de (mirror: pyiqa) | free for research |
+| CSIQ | s2.smu.edu/~eclarson/csiq.html (mirror: pyiqa) | research use, cite |
+| RAID | Hugging Face paudauo/Affine_Transformation_Database | CC BY 4.0 / Apache-2.0 |
+| PieAPP | web.ece.ucsb.edu/~ekta/projects/PieAPPv0.1 (mirror: pyiqa) | non-commercial, educational |
+| KonFiG-IQA | database.mmsp-kn.de (down: unofficial GitHub copy) | free for research |
+| CID:GD | **on request from its authors** (NTNU Colourlab) | see below |
+| TID2008 | ponomarenko.info/tid2008.htm (mirror: pyiqa) | educational and research use |
+| PIPAL | Google Drive of its authors (mirror: pyiqa) | research use |
+| CID:IQ | Zenodo 10.5281/zenodo.17376246 | CC BY 4.0 |
+| CIFAR-30 | CIFAR-10 (cs.toronto.edu/~kriz), noise regenerated with a fixed seed | responses ours |
+| CCEID | Zenodo 10.5281/zenodo.17415198 | CC BY 4.0 |
+| BAPPS | PerceptualSimilarity (S3 of its authors) | BSD 2-Clause |
+
+`uib download` prints the full terms and citation of each database before fetching it. You must respect them and cite
+the databases you use. The converted cache is for your own use: do not redistribute it.
+
+Manual steps you may need: the Cambridge repository of UPIQ may need a browser (the pyiqa mirror is then used, same
+pixels); TID2008 is a `.rar` (extracted with `unrar`, `unar`, `7z` or `bsdtar` if installed, otherwise the mirror);
+PIPAL's official copy is on Google Drive (the mirror is used).
+
+**CID:GD.** Its public record holds a copy of CCEID, and the database was obtained from its authors (Pedersen &
+Amirshahi, CIC 2021). Its images and scores are not in this repository: the labels have its file names without
+responses. Ask the authors for `CIDGD.rar` and run `uib download --db cidgd --archive CIDGD.rar`: the responses are
+then computed locally from their `zscores.xlsx`. Without it, CID:GD is left out of level A and the pooled values differ
+slightly from those of the paper (a warning says so).
+
+## Testing a model
+
+A model is a **distance** `f(ref, dis, ppd) -> float`, larger = more different; `ref`, `dis` are `uint8` arrays H×W×3
+(RGB) and `ppd` the pixels per degree of these arrays. Negate similarities. Add a `device=` argument if you want
+`--device` passed. `examples/torch_adapter.py` wraps a torch model.
+
+```bash
+uib evaluate --metric mymodule:my_distance --trained-on kadid10k        # declare your training data
+uib evaluate --metric path/to/file.py:my_distance --split all --groups --out mine.json
+uib evaluate --metric ... --level A --db tid2013,kadid10k --types "Gaussian blur" --levels 1,2
+uib evaluate --metric ... --sizes 0.5,1,2 --save-scores scores.csv
+uib scores scores.csv --trained-on "mine=kadid10k"                      # distances computed elsewhere
+```
+
+```python
+import uib
+res = uib.evaluate(my_distance, name='mine', trained_on=['kadid10k'])   # computes on the cache, then the protocol
+uib.report(res); uib.to_json(res, 'mine.json')
+res = uib.evaluate_scores(scores_df)        # index 'sb:<database>:<image>', BAPPS '2afc:test/<set>/<idx>:p0|p1', 'jnd:<set>/<idx>'
+for row, ref, dis, ppd in uib.iter_pairs(db='csiq'): ...
+```
+
+The protocol (Sec. 4.1 of the paper). Correlations are Spearman or Pearson, never after a logistic fit.
+
+* **Splits.** The test split by default (`--split all` for every image if you did not train on the UIB).
+* **Contamination.** Declare what your model was trained or tuned on (`--trained-on`); the metrics of the paper carry
+  their own. Results on those databases are flagged, and the column *without its data* evaluates the model on all the
+  images of level A that it did not see, without its databases and without their photographs wherever they appear.
+  *Common* is the set that none of the 21 metrics saw (KonFiG-IQA and CID:GD).
+* **Components.** Over all the images (*global*, with a 95% interval resampling photographs), with the same weight for
+  every distortion type (*weighted*), between the mean responses of the cells, within a type and within a cell.
+* **A single observer, cell by cell.** The percentage of the cells in which the model reaches the single observer of
+  the cell.
+* **Ceilings** of every component, from the noise and against a different experiment, also per database.
+* **Level B.** Spearman within each database (globally, within type and within cell), BAPPS 2AFC agreement (mean of
+  the six validation sets, with the human ceiling) and JND average precision; and, with several models, how well the
+  ranking of the models on level A predicts their ranking on each database of level B.
+* **Groups** (`--groups`, slow): the models indistinguishable from the best of every column (paired bootstrap of the
+  difference resampling photographs, or BAPPS triplets and pairs, one-sided, Holm, α = 0.05).
+
+By default your model is compared with the 21 metrics of the paper (PSNR, SSIM, MS-SSIM, FSIM, VIF, ColorVideoVDP,
+NLPD 2016 and 2017, LPIPS, LPIPS-VGG, DISTS, PerceptNet and its bio-fitted version, GMSD, VSI, MAD, CW-SSIM, ST-LPIPS,
+TOPIQ-FR, A-FINE, the PieAPP metric) and the three combinations trained on level A, whose distances on every pair
+(CID:GD excluded) and on BAPPS are in `uib/data/metrics.csv.gz` (`--no-baselines` to leave them out). `uib baselines`
+gives their tables.
+
+**Reproducing the paper.** Fed the scores of the paper, this protocol gives the values of its benchmark tables exactly
+(all correlations, weighted correlations, observer counts, *without its data*, *common*, per database, BAPPS, and the
+groups); the 95% intervals and the ceilings against a different experiment are Monte Carlo and agree within their
+resampling noise. Without the files of CID:GD the level-B and BAPPS columns are those of the paper, and the pooled
+level-A columns differ slightly.
+
+## Recommendations
+
+1. Use scales with a zero (level A): their correlations mean *how much*, not only *in which order*.
+2. Never pool level-B databases: their scales have arbitrary offsets and units.
+3. Report the components next to their ceilings: global correlations are dominated by the distortion type and
+   amplitude, the cell asks whether the model knows which images are more sensitive.
+4. Split by photograph (`split`) if you train or tune anything on UIB data, and declare your training data.
+5. Feed the images at the angular size of the experiment, with the given `ppd`, and use `--sizes` to test how your
+   model depends on scale rather than resizing to a fixed input.
+
+## Repository
+
+```
+uib/          labels.py (labels, cache, pairs) · sources.py (sources, licenses) · download.py (fetch, convert, verify)
+              evaluate.py (protocol) · stats.py (correlations, ceilings, groups) · cli.py
+uib/data/     labels.csv.gz · bapps_2afc.csv.gz · bapps_jnd.csv.gz · align.json · ceilings.json · checksums.json
+              live_upiq.csv · cifar30.json · metrics.csv.gz
+examples/     psnr_metric.py · torch_adapter.py · python_api.py
+tests/        python -m pytest tests (offline; some tests use a local copy of the images if UIB_PROJECT points to it)
+tools/        maintainers: build_package_data.py, verify_against_paper.py, verify_downloads.py (need the private project)
+```
+
+## License and citation
+
+The code, our labels (alignment, cells, splits, CIFAR-30 responses) and the precomputed metric scores are under the
+MIT license (`LICENSE`). **Each database keeps its own license and terms**, listed
+above and printed by `uib download`; cite the databases you use as well as the UIB paper:
+
+```bibtex
+@article{alabau2026uib,
+  author  = {Alabau-Bosque, Nuria and others and Laparra, Valero and Malo, Jes{\'u}s},
+  title   = {The Unified {IQA} Benchmark: a common scale, ceilings and evaluation by components for full-reference
+             image quality databases},
+  journal = {Displays (submitted)},
+  year    = {2026},
+  note    = {arXiv: forthcoming}
+}
+```
