@@ -104,7 +104,7 @@ hand and continues. Archives stay in `<root>/_downloads` (`--delete-archives` to
 | RAID | Hugging Face paudauo/Affine_Transformation_Database | CC BY 4.0 / Apache-2.0 |
 | PieAPP | web.ece.ucsb.edu/~ekta/projects/PieAPPv0.1 (mirror: pyiqa) | non-commercial, educational |
 | KonFiG-IQA | database.mmsp-kn.de (down: unofficial GitHub copy) | free for research |
-| CID:GD | **on request from its authors** (NTNU Colourlab) | see below |
+| CID:GD | Zenodo 10.5281/zenodo.23878890 (NTNU Colourlab) | CC BY 4.0 |
 | TID2008 | ponomarenko.info/tid2008.htm (mirror: pyiqa) | educational and research use |
 | PIPAL | Google Drive of its authors (mirror: pyiqa) | research use |
 | CID:IQ | Zenodo 10.5281/zenodo.17376246 | CC BY 4.0 |
@@ -119,11 +119,10 @@ Manual steps you may need: the Cambridge repository of UPIQ may need a browser (
 pixels); TID2008 is a `.rar` (extracted with `unrar`, `unar`, `7z` or `bsdtar` if installed, otherwise the mirror);
 PIPAL's official copy is on Google Drive (the mirror is used).
 
-**CID:GD.** Its public record holds a copy of CCEID, and the database was obtained from its authors (Pedersen &
-Amirshahi, CIC 2021). Its images and scores are not in this repository: the labels have its file names without
-responses. Ask the authors for `CIDGD.rar` and run `uib download --db cidgd --archive CIDGD.rar`: the responses are
-then computed locally from their `zscores.xlsx`. Without it, CID:GD is left out of level A and the pooled values differ
-slightly from those of the paper (a warning says so).
+**CID:GD.** Downloaded from the Zenodo record of its authors (Pedersen & Amirshahi, CIC 2021, CC BY 4.0). Its
+responses are computed locally from its `zscores.xlsx`, so the labels of this repository have its file names without
+responses. Without it, CID:GD is left out of level A and the pooled values differ slightly from those of the paper (a
+warning says so).
 
 ## Testing a model
 

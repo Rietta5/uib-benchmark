@@ -21,9 +21,8 @@ UPIQ_MANUAL = ('UPIQ (Mikhailiuk et al. 2021) is on the Cambridge repository, do
                '(https://www.repository.cam.ac.uk/handle/1810/321331). Its download page may need a browser. Download '
                'upiq_dataset.zip (2.5 GB) there and run\n    uib download --db {db} --archive /path/to/upiq_dataset.zip')
 
-# CID:GD is not public (its Zenodo record holds a copy of CCEID). Its authors sent it to us on request; we have asked
-# them whether a public link can be given here. Until then the archive has to be requested from them.
-CIDGD_URL = None
+# CID:GD: official Zenodo record of its authors (NTNU Colourlab community), CC BY 4.0, doi:10.5281/zenodo.23878890.
+CIDGD_URL = 'https://zenodo.org/api/records/23878890/files/CIDGD.rar/content'
 
 SOURCES = {
     'tid2013': dict(
@@ -173,16 +172,15 @@ SOURCES = {
     'cidgd': dict(
         title='CID:GD, Colourlab Image Database: Geometric Distortions (Pedersen & Amirshahi, CIC 2021)',
         citation='M. Pedersen, S. A. Amirshahi, "Colourlab Image Database: Geometric Distortions", Color and Imaging '
-                 'Conference 29, 2021; doi:10.2352/issn.2169-2629.2021.29.258',
-        license='on request from the authors',
-        terms='CID:GD is not public (its Zenodo record holds a copy of CCEID). The authors (NTNU Colourlab) send '
-              'CIDGD.rar on request; its images and z-scores are not redistributed by this package (the labels ship '
-              'without responses, which are computed locally from zscores.xlsx). Cite Pedersen & Amirshahi 2021.',
-        homepage='https://doi.org/10.2352/issn.2169-2629.2021.29.258',
+                 'Conference 29, The Society for Imaging Science and Technology, 2021; doi:10.5281/zenodo.23878890',
+        license='CC BY 4.0',
+        terms='CID:GD: CC BY 4.0 (Zenodo record 23878890, NTNU Colourlab). Cite Pedersen & Amirshahi 2021. The labels '
+              'of this package ship without its responses, which are computed locally from its zscores.xlsx.',
+        homepage='https://doi.org/10.5281/zenodo.23878890',
         candidates=[dict(url=CIDGD_URL, file='CIDGD.rar', kind='official' if CIDGD_URL else 'on request', how='cidgd', scope='',
                          md5='7708f74ffe3dfb0669301384aecff177')],
-        manual='CID:GD is distributed by its authors on request (Marius Pedersen, NTNU Colourlab). With their '
-               'CIDGD.rar (images/ and zscores.xlsx) run\n    uib download --db cidgd --archive /path/to/CIDGD.rar'),
+        manual='Download CIDGD.rar from https://doi.org/10.5281/zenodo.23878890 and run\n'
+               '    uib download --db cidgd --archive /path/to/CIDGD.rar'),
     'cifar30': dict(
         title='CIFAR-30 (30 CIFAR-10 images + Gaussian noise; Laparra et al. IMAVIS experiment)',
         citation='A. Krizhevsky, "Learning multiple layers of features from tiny images", 2009 (CIFAR-10); '
