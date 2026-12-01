@@ -183,8 +183,10 @@ def test_convert_cidgd(tmp_path):
         assert np.allclose(L.set_index('image')[c], ours.loc[L.image, c].values)
 
 
-def test_cidgd_needs_the_authors_files(tmp_path):
-    assert uib.download('cidgd', root=str(tmp_path)) == {'cidgd': 'manual'}
+def test_cidgd_official_source():
+    from uib.sources import SOURCES
+    c = SOURCES['cidgd']['candidates'][0]                 # offline: the Zenodo record of its authors, checked by md5
+    assert c['url'].startswith('https://zenodo.org/') and c['kind'] == 'official' and c['md5'] == '7708f74ffe3dfb0669301384aecff177'
 
 
 @pytest.mark.skipif(not project_has('data', 'cceid', 'raw', 'CCEID.zip'), reason='no local CCEID.zip')
