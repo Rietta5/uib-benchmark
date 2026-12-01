@@ -117,7 +117,8 @@ the databases you use. The converted cache is for your own use: do not redistrib
 
 Manual steps you may need: the Cambridge repository of UPIQ may need a browser (the pyiqa mirror is then used, same
 pixels); TID2008 is a `.rar` (extracted with `unrar`, `unar`, `7z` or `bsdtar` if installed, otherwise the mirror);
-PIPAL's official copy is on Google Drive (the mirror is used).
+PIPAL's official copy is on Google Drive (the mirror is used). Copies of TID2013 in circulation can differ: in one,
+`i02_13_3` is a copy of `i02_13_4`. UPIQ and the pyiqa mirror are right, and the downloader checks that file.
 
 **CID:GD.** Downloaded from the Zenodo record of its authors (Pedersen & Amirshahi, CIC 2021, CC BY 4.0). Its
 responses are computed locally from its `zscores.xlsx`, so the labels of this repository have its file names without

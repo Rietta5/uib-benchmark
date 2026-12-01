@@ -6,7 +6,7 @@ It only reads the project. Run from the root of this repository:
 Writes
   labels.csv.gz      data/superbase/meta.csv without local paths, plus the cells of the paper (cells.py: one canonical
                      type at one merged level over databases, level A; database x type x level elsewhere); the responses
-                     of the WITHHELD databases (CID:GD, not public) are left empty
+                     of the WITHHELD databases (CID:GD: computed locally from its authors' file) are left empty
   bapps_2afc.csv.gz  human judgements of the BAPPS validation sets (2AFC: judge; JND: same), without local paths
   bapps_jnd.csv.gz
   align.json         results/superbase_align.json (scale factors and their validation)
@@ -59,6 +59,9 @@ def bapps():
         print(f'bapps_{t}:', len(B))
 
 
+KNOWN_BAD = {'tid2013': ['i02_13_3.png']}   # a copy of i02_13_4 in some copies of TID2013 (right in UPIQ and the pyiqa mirror)
+
+
 def checksums(S):
     M = pd.read_csv(P('data/superbase/meta.csv'), low_memory=False)
     path = dict(zip(M.database + '|' + M.image, M.path_dis)) | dict(zip(M.database + '|' + M.reference, M.path_ref))
@@ -67,6 +70,7 @@ def checksums(S):
         rng = np.random.default_rng(0)
         refs = sorted(g.reference.unique()); dis = sorted(g.image.unique())
         pick = list(rng.choice(refs, min(2, len(refs)), replace=False)) + list(rng.choice(dis, min(N_CHECK - 2, len(dis)), replace=False))
+        pick += [f for f in KNOWN_BAD.get(db, []) if f not in pick]    # files known to be wrong in some copies
         out[db] = {str(f): pixel_md5(np.asarray(Image.open(P(path[f'{db}|{f}'])).convert('RGB'))) for f in pick}
     json.dump(out, open(os.path.join(OUT, 'checksums.json'), 'w'), indent=1, sort_keys=True)
     print('checksums:', sum(len(v) for v in out.values()))
