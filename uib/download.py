@@ -101,6 +101,7 @@ def extract(archive, dest, scope=''):
     if os.path.isdir(archive):
         return archive
     os.makedirs(dest, exist_ok=True)
+    print(f'  extracting {os.path.basename(archive)} (can take several minutes for large archives)', flush=True)
     keep = lambda n: n.lower().endswith(IMG_EXT) and scope in '/' + n.lower().replace('\\', '/')
     safe = lambda n: not (n.startswith('/') or '..' in n.replace('\\', '/').split('/'))
     if zipfile.is_zipfile(archive):
@@ -120,6 +121,7 @@ def extract(archive, dest, scope=''):
         _unrar(archive, dest)
     else:
         raise RuntimeError(f'unknown archive format: {archive}')
+    print('  extracted', flush=True)
     return dest
 
 
@@ -235,9 +237,14 @@ def needed(db, labels=None):
 def convert(db, folder, how, root, labels=None, scope=''):
     refs, dis = needed(db, labels)
     idx = Index(folder, scope)
-    missing = []
+    missing, n, tot = [], 0, len(refs) + len(dis)
+    step = max(1, min(1000, tot // 10))                         # a line every ~10% (at most every 1000 files)
+    print(f'  {db}: indexed {len(idx.files)} source images, converting {tot} files', flush=True)
     for is_ref, files in ((True, refs), (False, dis)):
         for f in files:
+            n += 1
+            if n % step == 0:
+                print(f'  {db}: converting {n}/{tot} files', flush=True)
             dst = image_path(root, db, f)
             if os.path.exists(dst):
                 continue
@@ -349,6 +356,7 @@ def verify(db, root, labels=None):
     if miss:
         raise RuntimeError(f'{db}: {len(miss)} of {len(refs) + len(dis)} files missing (e.g. {miss[:3]})')
     bad = {}
+    print(f'  {db}: checking {len(refs) + len(dis)} files and pixel checksums', flush=True)
     for f, h in load_json('checksums.json').get(db, {}).items():
         with Image.open(image_path(root, db, f)) as im:
             if pixel_md5(np.asarray(im.convert('RGB'))) != h:
@@ -396,7 +404,9 @@ def download_one(db, root, archive=None, keep=False, bapps_train=False, labels=N
                 names = c['file'] if isinstance(c['file'], list) else [c['file']]
                 if db == 'bapps' and bapps_train:
                     urls, names = urls + [S['train']['url']], names + [S['train']['file']]
-                print(f'  fetching ({c["kind"]}) {", ".join(urls)}', flush=True)
+                for u, n in zip(urls, names):
+                    print(f'  using the archive already in {dl}: {n}' if os.path.exists(os.path.join(dl, n)) else
+                          f'  fetching ({c["kind"]}) {u}', flush=True)
                 files = [fetch(u, os.path.join(dl, n), _expect(c) if len(urls) == 1 else None) for u, n in zip(urls, names)]
             if how == 'bapps':
                 bapps(files, root)
