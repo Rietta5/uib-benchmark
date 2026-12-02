@@ -2,7 +2,7 @@
 
 Code and labels of the paper
 
-> N. Alabau-Bosque, [co-authors], V. Laparra, J. Malo. *The Unified IQA Benchmark: a common scale, ceilings and
+> N. Alabau-Bosque, V. Laparra, [co-authors]. *The Unified IQA Benchmark: a common scale, ceilings and
 > evaluation by components for full-reference image quality databases.* Displays (submitted), 2026. arXiv: [forthcoming].
 
 The UIB joins 14 subjective full-reference image-quality databases and BAPPS into one table with two levels of
@@ -121,9 +121,7 @@ PIPAL's official copy is on Google Drive (the mirror is used). Copies of TID2013
 `i02_13_3` is a copy of `i02_13_4`. UPIQ and the pyiqa mirror are right, and the downloader checks that file.
 
 **CID:GD.** Downloaded from the Zenodo record of its authors (Pedersen & Amirshahi, CIC 2021, CC BY 4.0). Its
-responses are computed locally from its `zscores.xlsx`, so the labels of this repository have its file names without
-responses. Without it, CID:GD is left out of level A and the pooled values differ slightly from those of the paper (a
-warning says so).
+responses are in the labels, and the downloader also recomputes them from its `zscores.xlsx` as a check.
 
 ## Testing a model
 
@@ -168,14 +166,13 @@ The protocol (Sec. 4.1 of the paper). Correlations are Spearman or Pearson, neve
 By default your model is compared with the 21 metrics of the paper (PSNR, SSIM, MS-SSIM, FSIM, VIF, ColorVideoVDP,
 NLPD 2016 and 2017, LPIPS, LPIPS-VGG, DISTS, PerceptNet and its bio-fitted version, GMSD, VSI, MAD, CW-SSIM, ST-LPIPS,
 TOPIQ-FR, A-FINE, the PieAPP metric) and the three combinations trained on level A, whose distances on every pair
-(CID:GD excluded) and on BAPPS are in `uib/data/metrics.csv.gz` (`--no-baselines` to leave them out). `uib baselines`
+and on BAPPS are in `uib/data/metrics.csv.gz` (`--no-baselines` to leave them out). `uib baselines`
 gives their tables.
 
 **Reproducing the paper.** Fed the scores of the paper, this protocol gives the values of its benchmark tables exactly
 (all correlations, weighted correlations, observer counts, *without its data*, *common*, per database, BAPPS, and the
 groups); the 95% intervals and the ceilings against a different experiment are Monte Carlo and agree within their
-resampling noise. Without the files of CID:GD the level-B and BAPPS columns are those of the paper, and the pooled
-level-A columns differ slightly.
+resampling noise.
 
 ## Recommendations
 
@@ -207,7 +204,7 @@ above and printed by `uib download`; cite the databases you use as well as the U
 
 ```bibtex
 @article{alabau2026uib,
-  author  = {Alabau-Bosque, Nuria and others and Laparra, Valero and Malo, Jes{\'u}s},
+  author  = {Alabau-Bosque, Nuria and Laparra, Valero and others},
   title   = {The Unified {IQA} Benchmark: a common scale, ceilings and evaluation by components for full-reference
              image quality databases},
   journal = {Displays (submitted)},

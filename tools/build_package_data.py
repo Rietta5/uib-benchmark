@@ -6,7 +6,7 @@ It only reads the project. Run from the root of this repository:
 Writes
   labels.csv.gz      data/superbase/meta.csv without local paths, plus the cells of the paper (cells.py: one canonical
                      type at one merged level over databases, level A; database x type x level elsewhere); the responses
-                     of the WITHHELD databases (CID:GD: computed locally from its authors' file) are left empty
+                     of the WITHHELD databases (none since CID:GD became public) are left empty
   bapps_2afc.csv.gz  human judgements of the BAPPS validation sets (2AFC: judge; JND: same), without local paths
   bapps_jnd.csv.gz
   align.json         results/superbase_align.json (scale factors and their validation)

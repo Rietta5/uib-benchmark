@@ -48,7 +48,7 @@ def key_of(database, image):
 
 
 def load_baselines(names=None):
-    """Precomputed distances of the metrics of the paper on every pair (CID:GD excluded) and on BAPPS: a DataFrame
+    """Precomputed distances of the metrics of the paper on every pair and on BAPPS: a DataFrame
     indexed by key ('sb:<database>:<image>', '2afc:test/<subset>/<idx>:p0|p1', 'jnd:<subset>/<idx>')."""
     if not has_data('metrics.csv.gz'):
         return None

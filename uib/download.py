@@ -191,7 +191,7 @@ def _xlsx_rows(path, sheet='sheet1'):
 
 
 def cidgd_labels(folder, root, labels=None):
-    """CID:GD scores (not public, not shipped): response_native = z(reference) - z(distorted) from the authors'
+    """CID:GD scores (also shipped in the labels; recomputed here as a check): response_native = z(reference) - z(distorted) from the authors'
     zscores.xlsx, response = a * response_native (a from align.json: JOD through the rotation of RAID), written to
     <root>/cidgd/labels.csv (load_labels reads it)."""
     import pandas as pd

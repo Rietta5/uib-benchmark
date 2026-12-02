@@ -17,9 +17,9 @@ PPD_UNKNOWN = 32.0             # pixels per degree passed to a metric when the e
 LEVEL_A = ['tid2013', 'live', 'kadid10k', 'csiq', 'raid', 'pieapp', 'konfig', 'cidgd']
 LEVEL_B = ['tid2008', 'pipal', 'cidiq_50', 'cidiq_100', 'cifar30', 'cceid']
 BAPPS = ['bapps_2afc', 'bapps_jnd']
-# Databases whose scores are not public: their rows are shipped without response; `uib download` fills them in
-# <root>/<database>/labels.csv from the files the user obtained from the authors.
-WITHHELD = ['cidgd']
+# Databases whose scores are not public: their rows are shipped without response and `uib download` fills them in
+# <root>/<database>/labels.csv from the files obtained from the authors. None since CID:GD became public (Zenodo, 2026).
+WITHHELD = []
 DATABASES = LEVEL_A + LEVEL_B
 # Metrics trained or tuned on databases of the UIB, as declared by their authors (Sec. 4.1 of the paper). The trained
 # combinations of the paper used the training split of every database of level A.

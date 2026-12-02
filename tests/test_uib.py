@@ -29,7 +29,7 @@ def test_labels(labels):
     ppd = labels.groupby('database').ppd.first()                          # images as released: geometry of each experiment
     assert ppd['csiq'] == 45.4 and ppd['raid'] == 63.4 and ppd['cidiq_100'] == 63.2 and ppd['tid2013'] == 31.25
     assert np.isnan(ppd['kadid10k'])
-    assert labels[labels.database == 'cidgd'].response.isna().all()       # CID:GD scores are not shipped
+    assert labels[labels.database == 'cidgd'].response.notna().all()      # CID:GD is public (Zenodo, CC BY 4.0)
     n = labels.groupby('database').size()
     assert n['tid2013'] == 3000 and n['kadid10k'] == 9805 and n['pipal'] == 23200 and n['cidgd'] == 392
     assert labels[labels.level_AB == 'A'].cell.nunique() < labels[labels.level_AB == 'A'].microcell.nunique()
@@ -46,8 +46,8 @@ def test_alignment():
 def test_no_private_data():
     """Nothing of CID:GD but its file names, sizes and RMSE: no response, no metric score."""
     M = load_baselines()
-    assert not M.index.str.startswith('sb:cidgd:').any()
-    assert M.index.str.startswith('sb:').sum() == 44130 - 392
+    assert M.index.str.startswith('sb:cidgd:').sum() == 392
+    assert M.index.str.startswith('sb:').sum() == 44130
 
 
 # ---------------------------------------------------------------------------------------------------- protocol
@@ -76,7 +76,7 @@ def test_baselines_level_B_match_the_paper():
     for m, a2, jnd in (('psnr', .63, .48), ('lpips', .70, .59), ('dists', .69, .63), ('topiq_fr', .69, .56)):
         assert round(B['bapps_2afc']['mean'][m], 2) == a2 and round(B['bapps_jnd']['mean'][m], 2) == jnd
     assert 'lpips' in B['bapps_2afc']['trained_on_it'] and 'dists' in B['kadid10k']['trained_on_it']
-    assert 'A' in res and 'cidgd' not in res['databases'] and 'CID:GD' not in json.dumps(res.get('warning', ''))
+    assert 'A' in res and not res.get('warning')
 
 
 def test_level_B_never_pools():
@@ -104,7 +104,7 @@ def test_without_its_data_drops_photographs():
     S = uib.load_labels()
     kodak = set(S[S.database == 'tid2013'].photo)
     assert w['n_img'] == (S[(S.level_AB == 'A') & S.response.notna()].pipe(lambda d: d[(d.database != 'tid2013') & ~d.photo.isin(kodak)])).shape[0]
-    assert res['A']['common_set']['databases'] == ['konfig']           # CID:GD needs the authors' files
+    assert res['A']['common_set']['databases'] == ['cidgd', 'konfig']  # as in the paper: KonFiG-IQA and CID:GD
 
 
 # ---------------------------------------------------------------------------------------------------- models on a cache
