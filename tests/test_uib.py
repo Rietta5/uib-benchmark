@@ -167,6 +167,17 @@ def test_cli(fake_root, tmp_path):
     assert main(['info', '--root', fake_root]) == 0
 
 
+def test_model_name_clashing_with_a_label_column(tmp_path):
+    # a model called like a label column ('rmse', 'level', ...) would shadow it in the protocol table
+    sc = pd.DataFrame({'rmse': [1.0]}, index=['sb:tid2013:i01_01_1.bmp'])
+    with pytest.raises(ValueError, match='clash with label columns'):
+        evaluate_scores(sc, with_baselines=False)
+    called = []
+    with pytest.raises(ValueError, match='clash with label columns'):       # before computing any score
+        uib.evaluate(lambda a, b, p: called.append(1) or 0.0, name='level', root=str(tmp_path))
+    assert not called
+
+
 # ---------------------------------------------------------------------------------------------------- downloader
 @pytest.mark.skipif(not project_has('data', 'cidgd', 'x', 'zscores.xlsx'), reason='no local CID:GD files')
 def test_convert_cidgd(tmp_path):
