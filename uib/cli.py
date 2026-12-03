@@ -26,7 +26,7 @@ def _download(a):
     if archive and '=' in archive and not os.path.exists(archive):
         archive = dict(x.split('=', 1) for x in archive.split(';'))
     st = download(a.db, a.root, archive, keep_archives=not a.delete_archives, keep_staging=a.keep_staging,
-                  bapps_train=a.bapps_train)
+                  bapps_train=a.bapps_train, level=a.level)
     return 0 if all(s in ('ok', 'present') for s in st.values()) else 2
 
 
@@ -91,6 +91,7 @@ def main(argv=None):
 
     d = sub.add_parser('download', parents=[common], help='download, verify and convert databases into the cache')
     d.add_argument('--db', default=None, help='comma-separated databases (default: all); aliases: cidiq, upiq')
+    d.add_argument('--level', choices=['A', 'B'], default=None, help='only the databases of level A or of level B (B includes BAPPS)')
     d.add_argument('--archive', default=None, help='local archive or folder for the database (manual steps), or db=path;db=path')
     d.add_argument('--bapps-train', action='store_true', help='also the BAPPS 2AFC training split (6 GB)')
     d.add_argument('--delete-archives', action='store_true', help='delete downloaded archives after conversion')

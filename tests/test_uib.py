@@ -127,6 +127,24 @@ def test_psnr_evaluate(fake_root, labels):
     uib.report(res)
 
 
+def test_download_levels():
+    from uib.download import expand
+    from uib.labels import LEVEL_A, LEVEL_B
+    assert expand(None, 'A') == LEVEL_A and expand(None, 'B') == LEVEL_B + ['bapps']
+    assert expand('upiq,pipal', 'A') == ['tid2013', 'live'] and expand('upiq,pipal', 'B') == ['pipal']
+    assert len(expand(None)) == len(LEVEL_A + LEVEL_B) + 1
+    with pytest.raises(ValueError):
+        expand(None, 'C')
+
+
+@needs_project
+def test_evaluate_one_level(fake_root):
+    a = uib.evaluate(psnr_distance, name='mine', root=fake_root, level='A', with_baselines=False, **FAST)
+    assert 'A' in a and 'B' not in a
+    b = uib.evaluate(psnr_distance, name='mine', root=fake_root, level='B', with_baselines=False, **FAST)
+    assert 'A' not in b and {'cifar30', 'bapps_2afc', 'bapps_jnd'} <= set(b['B'])
+
+
 @needs_project
 def test_random_metric(fake_root):
     res = uib.evaluate(random_distance, name='rnd', root=fake_root, db='tid2013', with_baselines=False, **FAST)

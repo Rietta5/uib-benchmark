@@ -2,7 +2,7 @@
 
 Code and labels of the paper
 
-> N. Alabau-Bosque, V. Laparra, [co-authors]. *The Unified IQA Benchmark: a common scale, ceilings and
+> N. Alabau-Bosque, J. Vila-Tomás, P. Hernández-Cámara, A. Hepburn, V. Laparra. *The Unified IQA Benchmark: a common scale, ceilings and
 > evaluation by components for full-reference image quality databases.* Displays (submitted), 2026. arXiv: [forthcoming].
 
 The UIB joins 14 subjective full-reference image-quality databases and BAPPS into one table with two levels of
@@ -86,6 +86,7 @@ and `se_imp` (standard error, imputed where missing).
 
 ```bash
 uib download                               # everything except the BAPPS training split
+uib download --level A                     # only level A (8 databases); --level B: level B and BAPPS
 uib download --db cidiq                    # aliases: cidiq = cidiq_50,cidiq_100; upiq = tid2013,live
 uib download --db tid2013 --archive ~/Downloads/upiq_dataset.zip   # a local archive or folder (manual steps)
 uib download --root /data/uib              # or export UIB_ROOT=/data/uib (default ~/.cache/uib)
@@ -132,11 +133,16 @@ A model is a **distance** `f(ref, dis, ppd) -> float`, larger = more different; 
 ```bash
 uib evaluate --metric mymodule:my_distance --trained-on kadid10k        # declare your training data
 uib evaluate --metric path/to/file.py:my_distance --split all --groups --out mine.json
+uib evaluate --metric ... --level A                                     # only the protocol of level A (or --level B)
 uib evaluate --metric ... --level A --db tid2013,kadid10k --types "Gaussian blur" --levels 1,2
 uib evaluate --metric ... --sizes 0.5,1,2 --save-scores scores.csv
 uib evaluate --metric ... --out mine.json --resume                       # continue an interrupted run
 uib scores scores.csv --trained-on "mine=kadid10k"                      # distances computed elsewhere
 ```
+
+The two levels can be downloaded and evaluated apart: `--level A` scores only the 8 databases of level A and computes
+only its protocol, `--level B` only the orderings. Level B also gives the orderings within the databases of level A that
+are in the cache, and the ranking A -> B needs both levels. Pairs whose images are not in the cache are skipped.
 
 The distances are saved while they are computed (every minute, and on an error or Ctrl-C) and before the protocol
 runs, in `--save-scores` or by default next to the results (`mine.scores.csv`; `--no-save-scores` to skip). `--resume`
@@ -209,7 +215,7 @@ above and printed by `uib download`; cite the databases you use as well as the U
 
 ```bibtex
 @article{alabau2026uib,
-  author  = {Alabau-Bosque, Nuria and Laparra, Valero and others},
+  author  = {Alabau-Bosque, Nuria and Vila-Tom{\'a}s, Jorge and Hern{\'a}ndez-C{\'a}mara, Pablo and Hepburn, Alexander and Laparra, Valero},
   title   = {The Unified {IQA} Benchmark: a common scale, ceilings and evaluation by components for full-reference
              image quality databases},
   journal = {Displays (submitted)},

@@ -12,7 +12,7 @@ import numpy as np
 from PIL import Image
 
 from .imgio import file_hash, pixel_md5
-from .labels import DATABASES, default_root, image_path, load_json, load_labels
+from .labels import DATABASES, LEVEL_A, LEVEL_B, default_root, image_path, load_json, load_labels
 from .sources import ALIASES, SOURCES
 
 UA = 'Mozilla/5.0 (X11; Linux x86_64) uib-downloader'
@@ -23,9 +23,15 @@ class ManualStepRequired(RuntimeError):
     pass
 
 
-def expand(dbs):
+def expand(dbs, level=None):
+    """Databases to fetch. level 'A' or 'B' restricts them to that level (BAPPS goes with level B)."""
+    lev = {'A': LEVEL_A, 'B': LEVEL_B + ['bapps']}.get(level)
+    if level is not None and lev is None:
+        raise ValueError(f'level must be A or B, not {level!r}')
     if dbs is None or dbs == 'all' or dbs == ['all']:
-        return DATABASES + ['bapps']
+        return list(lev) if lev else DATABASES + ['bapps']
+    if lev:
+        return [d for d in expand(dbs) if d in lev]
     out = []
     for d in ([s.strip() for s in dbs.split(',')] if isinstance(dbs, str) else dbs):
         for x in (ALIASES.get(d) or [d]):
@@ -443,11 +449,12 @@ def download_one(db, root, archive=None, keep=False, bapps_train=False, labels=N
     raise ManualStepRequired(f'{db}: no automatic source worked:\n    ' + '\n    '.join(errors) + '\n  ' + S['manual'].format(db=db))
 
 
-def download(db=None, root=None, archive=None, keep_archives=True, keep_staging=False, bapps_train=False):
+def download(db=None, root=None, archive=None, keep_archives=True, keep_staging=False, bapps_train=False, level=None):
     """Downloads and converts the databases into the cache. db: name, list, comma-separated string or None (all).
-    archive: a local archive or folder (single database), or a dict {database: path}. Returns {db: status}."""
+    archive: a local archive or folder (single database), or a dict {database: path}. level: 'A' or 'B' (only
+    that level, BAPPS with B). Returns {db: status}."""
     root = os.path.abspath(os.path.expanduser(root or default_root())); os.makedirs(root, exist_ok=True)
-    dbs = expand(db)
+    dbs = expand(db, level)
     arch = archive if isinstance(archive, dict) else ({d: archive for d in dbs} if archive else {})
     if archive and not isinstance(archive, dict) and len({str(SOURCES[d]['candidates'][0]['file']) for d in dbs}) > 1 \
             and not set(dbs) <= {'tid2013', 'live'}:
