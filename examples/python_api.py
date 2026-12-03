@@ -5,7 +5,7 @@ from psnr_metric import psnr_distance
 if __name__ == '__main__':
     print('in cache:', uib.available())
     S = uib.load_labels(split='test')
-    print(S.groupby(['level_AB', 'database']).size())
+    print(S.groupby(['tier', 'database']).size())
     for row, ref, dis, ppd in uib.iter_pairs(db='tid2013'):
         print(row.image, row.response, ref.shape, ppd)
         break

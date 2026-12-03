@@ -5,11 +5,11 @@ Code and labels of the paper
 > N. Alabau-Bosque, J. Vila-Tomás, P. Hernández-Cámara, A. Hepburn, V. Laparra. *The Unified IQA Benchmark: a common scale, ceilings and
 > evaluation by components for full-reference image quality databases.* Displays (submitted), 2026. arXiv: [forthcoming].
 
-The UIB joins 14 subjective full-reference image-quality databases and BAPPS into one table with two levels of
+The UIB joins 14 subjective full-reference image-quality databases and BAPPS into one table with two tiers of
 comparability, and proposes a protocol to test a model on it. This repository lets you
 
 1. **build the UIB**: download every database from its original source, verify it and load it with its labels,
-   level A on the common JOD scale and level B as orderings;
+   tier A on the common JOD scale and tier B as orderings;
 2. **test a model** with the protocol of the paper, and compare it with the 21 metrics and the three trained
    combinations of the paper, whose scores are included.
 
@@ -27,15 +27,15 @@ uib baselines                          # the metrics of the paper with the same 
 
 ## What the UIB is
 
-**Level A, one scale.** Databases whose scores have a true zero at the undistorted photograph and several distortion
+**Tier A, one scale.** Databases whose scores have a true zero at the undistorted photograph and several distortion
 amplitudes are put on the JOD scale of UPIQ (Mikhailiuk et al. 2021), where TID2013 and LIVE were realigned with
 cross-database comparisons and the photograph is at 0 JOD. Because the zero is shared, the only unknown of another
 database is its unit: `R = a s`, with `s` its released score. `a` is fitted on the distortion types it shares with
 TID2013 at equal RMSE on the released images (RAID at equal appearance of its maximum noise, CID:GD through the
-rotations of RAID at equal angle). Level-A data can be pooled across databases.
+rotations of RAID at equal angle). Tier-A data can be pooled across databases.
 
-**Level B, orderings.** Databases without a zero or without a common unit keep only their orderings: correlations within
-each database, never pooled. They are an external test of what is learnt or selected on level A, with other scales,
+**Tier B, orderings.** Databases without a zero or without a common unit keep only their orderings: correlations within
+each database, never pooled. They are an external test of what is learnt or selected on tier A, with other scales,
 protocols and distortions.
 
 | Database | Level | Images | Refs | Types | Score | ppd | a |
@@ -64,7 +64,7 @@ distance differs between experiments and is explained, not corrected. The column
 the experiment (empty when it was not controlled, as in crowdsourcing); a model receives it, or 32 when unknown. CID:IQ
 at 50 and 100 cm are the same images seen from two distances. `--sizes 0.5,1,2` tests a model at other sizes.
 
-**Cells.** A cell is one distortion type at one amplitude level. On level A the levels of a canonical type shared by
+**Cells.** A cell is one distortion type at one amplitude level. On tier A the levels of a canonical type shared by
 several databases are merged when their RMSE agrees within a factor 1.2 (two levels of the same database are never
 merged), so a cell pools photographs of several experiments. Within a cell only the image changes.
 
@@ -76,9 +76,9 @@ a hash of it, so a photograph never appears on both sides. BAPPS keeps its offic
 (median over groups). Where a database releases no error (CSIQ, PieAPP, KonFiG-IQA, CID:GD) it is imputed as k sd(R).
 A second ceiling adds the disagreement between experiments measured on every anchor between databases.
 
-Label columns (`uib.load_labels()`): `database, level_AB, image, reference, ref_id, photo, type, canon_type` (the name of
-the TID2013 type when the distortion is the same), `level, rmse` (on the released pixels), `response` (level A: JOD,
-larger = worse; level B: the native score oriented so that larger = worse), `response_native, se, se_native,
+Label columns (`uib.load_labels()`): `database, tier, image, reference, ref_id, photo, type, canon_type` (the name of
+the TID2013 type when the distortion is the same), `level, rmse` (on the released pixels), `response` (tier A: JOD,
+larger = worse; tier B: the native score oriented so that larger = worse), `response_native, se, se_native,
 ppd_native, ppd_known, ppd, split, cell, microcell` (database × type × level), and, added on loading, `canon_or_type`
 and `se_imp` (standard error, imputed where missing).
 
@@ -86,7 +86,7 @@ and `se_imp` (standard error, imputed where missing).
 
 ```bash
 uib download                               # everything except the BAPPS training split
-uib download --level A                     # only level A (8 databases); --level B: level B and BAPPS
+uib download --tier A                     # only tier A (8 databases); --tier B: tier B and BAPPS
 uib download --db cidiq                    # aliases: cidiq = cidiq_50,cidiq_100; upiq = tid2013,live
 uib download --db tid2013 --archive ~/Downloads/upiq_dataset.zip   # a local archive or folder (manual steps)
 uib download --root /data/uib              # or export UIB_ROOT=/data/uib (default ~/.cache/uib)
@@ -133,16 +133,16 @@ A model is a **distance** `f(ref, dis, ppd) -> float`, larger = more different; 
 ```bash
 uib evaluate --metric mymodule:my_distance --trained-on kadid10k        # declare your training data
 uib evaluate --metric path/to/file.py:my_distance --split all --groups --out mine.json
-uib evaluate --metric ... --level A                                     # only the protocol of level A (or --level B)
-uib evaluate --metric ... --level A --db tid2013,kadid10k --types "Gaussian blur" --levels 1,2
+uib evaluate --metric ... --tier A                                     # only the protocol of tier A (or --tier B)
+uib evaluate --metric ... --tier A --db tid2013,kadid10k --types "Gaussian blur" --levels 1,2
 uib evaluate --metric ... --sizes 0.5,1,2 --save-scores scores.csv
 uib evaluate --metric ... --out mine.json --resume                       # continue an interrupted run
 uib scores scores.csv --trained-on "mine=kadid10k"                      # distances computed elsewhere
 ```
 
-The two levels can be downloaded and evaluated apart: `--level A` scores only the 8 databases of level A and computes
-only its protocol, `--level B` only the orderings. Level B also gives the orderings within the databases of level A that
-are in the cache, and the ranking A -> B needs both levels. Pairs whose images are not in the cache are skipped.
+The two tiers can be downloaded and evaluated apart: `--tier A` scores only the 8 databases of tier A and computes
+only its protocol, `--tier B` only the orderings. Tier B also gives the orderings within the databases of tier A that
+are in the cache, and the ranking A -> B needs both tiers. Pairs whose images are not in the cache are skipped.
 
 The distances are saved while they are computed (every minute, and on an error or Ctrl-C) and before the protocol
 runs, in `--save-scores` or by default next to the results (`mine.scores.csv`; `--no-save-scores` to skip). `--resume`
@@ -161,22 +161,22 @@ The protocol (Sec. 4.1 of the paper). Correlations are Spearman or Pearson, neve
 * **Splits.** The test split by default (`--split all` for every image if you did not train on the UIB).
 * **Contamination.** Declare what your model was trained or tuned on (`--trained-on`); the metrics of the paper carry
   their own. Results on those databases are flagged, and the column *without its data* evaluates the model on all the
-  images of level A that it did not see, without its databases and without their photographs wherever they appear.
+  images of tier A that it did not see, without its databases and without their photographs wherever they appear.
   *Common* is the set that none of the 21 metrics saw (KonFiG-IQA and CID:GD).
 * **Components.** Over all the images (*global*, with a 95% interval resampling photographs), with the same weight for
   every distortion type (*weighted*), between the mean responses of the cells, within a type and within a cell.
 * **A single observer, cell by cell.** The percentage of the cells in which the model reaches the single observer of
   the cell.
 * **Ceilings** of every component, from the noise and against a different experiment, also per database.
-* **Level B.** Spearman within each database (globally, within type and within cell), BAPPS 2AFC agreement (mean of
+* **Tier B.** Spearman within each database (globally, within type and within cell), BAPPS 2AFC agreement (mean of
   the six validation sets, with the human ceiling) and JND average precision; and, with several models, how well the
-  ranking of the models on level A predicts their ranking on each database of level B.
+  ranking of the models on tier A predicts their ranking on each database of tier B.
 * **Groups** (`--groups`, slow): the models indistinguishable from the best of every column (paired bootstrap of the
   difference resampling photographs, or BAPPS triplets and pairs, one-sided, Holm, α = 0.05).
 
 By default your model is compared with the 21 metrics of the paper (PSNR, SSIM, MS-SSIM, FSIM, VIF, ColorVideoVDP,
 NLPD 2016 and 2017, LPIPS, LPIPS-VGG, DISTS, PerceptNet and its bio-fitted version, GMSD, VSI, MAD, CW-SSIM, ST-LPIPS,
-TOPIQ-FR, A-FINE, the PieAPP metric) and the three combinations trained on level A, whose distances on every pair
+TOPIQ-FR, A-FINE, the PieAPP metric) and the three combinations trained on tier A, whose distances on every pair
 and on BAPPS are in `uib/data/metrics.csv.gz` (`--no-baselines` to leave them out). `uib baselines`
 gives their tables.
 
@@ -187,8 +187,8 @@ resampling noise.
 
 ## Recommendations
 
-1. Use scales with a zero (level A): their correlations mean *how much*, not only *in which order*.
-2. Never pool level-B databases: their scales have arbitrary offsets and units.
+1. Use scales with a zero (tier A): their correlations mean *how much*, not only *in which order*.
+2. Never pool tier-B databases: their scales have arbitrary offsets and units.
 3. Report the components next to their ceilings: global correlations are dominated by the distortion type and
    amplitude, the cell asks whether the model knows which images are more sensitive.
 4. Split by photograph (`split`) if you train or tune anything on UIB data, and declare your training data.

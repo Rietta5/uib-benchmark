@@ -14,15 +14,15 @@ import numpy as np
 import pandas as pd
 
 PPD_UNKNOWN = 32.0             # pixels per degree passed to a metric when the experiment did not control the distance
-LEVEL_A = ['tid2013', 'live', 'kadid10k', 'csiq', 'raid', 'pieapp', 'konfig', 'cidgd']
-LEVEL_B = ['tid2008', 'pipal', 'cidiq_50', 'cidiq_100', 'cifar30', 'cceid']
+TIER_A = ['tid2013', 'live', 'kadid10k', 'csiq', 'raid', 'pieapp', 'konfig', 'cidgd']
+TIER_B = ['tid2008', 'pipal', 'cidiq_50', 'cidiq_100', 'cifar30', 'cceid']
 BAPPS = ['bapps_2afc', 'bapps_jnd']
 # Databases whose scores are not public: their rows are shipped without response and `uib download` fills them in
 # <root>/<database>/labels.csv from the files obtained from the authors. None since CID:GD became public (Zenodo, 2026).
 WITHHELD = []
-DATABASES = LEVEL_A + LEVEL_B
+DATABASES = TIER_A + TIER_B
 # Metrics trained or tuned on databases of the UIB, as declared by their authors (Sec. 4.1 of the paper). The trained
-# combinations of the paper used the training split of every database of level A.
+# combinations of the paper used the training split of every database of tier A.
 CONTAMINATION = {
     'lpips': ['bapps_2afc'], 'lpips-vgg': ['bapps_2afc'], 'stlpips': ['bapps_2afc'],
     'dists': ['kadid10k'], 'topiq_fr': ['kadid10k'],
@@ -32,7 +32,7 @@ CONTAMINATION = {
     'cvvdp': ['tid2013', 'live'],                                              # trained on UPIQ (JOD of TID2013 and LIVE)
     'pieapp': ['pieapp'],                                                      # PieAPP training split (UIB: test split)
     'afine_all': ['tid2013', 'tid2008', 'kadid10k', 'pipal'],
-    **{m: LEVEL_A for m in ('comb_r', 'comb_l3', 'comb_cell')}}
+    **{m: TIER_A for m in ('comb_r', 'comb_l3', 'comb_cell')}}
 # databases whose stimuli contain those of another one (a metric trained on the first has seen the second)
 IMPLIES = {'tid2008': ['tid2013']}
 
@@ -62,9 +62,9 @@ def _read_csv(name, **kw):
         return pd.read_csv(f, compression='gzip' if name.endswith('.gz') else None, low_memory=False, **kw)
 
 
-def load_labels(split=None, level=None, db=None, root=None):
+def load_labels(split=None, tier=None, db=None, root=None):
     """All (reference, distorted) pairs of the UIB with their labels (see README for the columns), BAPPS excluded.
-    split: None | 'train' | 'test'; level: None | 'A' | 'B'; db: None | name | list of names. The responses of the
+    split: None | 'train' | 'test'; tier: None | 'A' | 'B'; db: None | name | list of names. The responses of the
     WITHHELD databases (CID:GD) are NaN unless converted in the cache `root` (default: default_root())."""
     S = _read_csv('labels.csv.gz', dtype={'level': str, 'canon_type': str})
     for d in WITHHELD:
@@ -77,8 +77,8 @@ def load_labels(split=None, level=None, db=None, root=None):
     S['se_imp'] = imputed_se(S)
     if split in ('train', 'test'):
         S = S[S.split == split]
-    if level:
-        S = S[S.level_AB == level]
+    if tier:
+        S = S[S.tier == tier]
     if db:
         S = S[S.database.isin([db] if isinstance(db, str) else list(db))]
     return S.reset_index(drop=True)
@@ -99,7 +99,7 @@ def load_bapps(task, split='test'):
 
 
 def load_alignment():
-    """Scale factors that put each level-A database on the JOD scale of UPIQ, with CIs and the LIVE validation."""
+    """Scale factors that put each tier-A database on the JOD scale of UPIQ, with CIs and the LIVE validation."""
     return load_json('align.json')
 
 
@@ -129,13 +129,13 @@ def _as_list(v):
     return [s.strip() for s in v.split(',')] if isinstance(v, str) else [str(x) for x in v]
 
 
-def select(S, split='test', level=None, db=None, types=None, levels=None):
-    """Filters: split (test | train | all), level (A | B: B keeps every database, orderings within each), databases,
+def select(S, split='test', tier=None, db=None, types=None, levels=None):
+    """Filters: split (test | train | all), tier (A | B: B keeps every database, orderings within each), databases,
     types (canonical type, '<database>:<type>', or a plain type name) and levels (as strings)."""
     if split in ('train', 'test'):
         S = S[S.split == split]
-    if level == 'A':
-        S = S[S.level_AB == 'A']
+    if tier == 'A':
+        S = S[S.tier == 'A']
     dbs, ts, ls = _as_list(db), _as_list(types), _as_list(levels)
     if dbs:
         S = S[S.database.isin(dbs)]
@@ -146,13 +146,13 @@ def select(S, split='test', level=None, db=None, types=None, levels=None):
     return S
 
 
-def iter_pairs(root=None, split='test', level=None, db=None, types=None, levels=None, size=1.0, labels=None):
+def iter_pairs(root=None, split='test', tier=None, db=None, types=None, levels=None, size=1.0, labels=None):
     """Yields (row, ref, dis, ppd) for every pair whose images are in the cache: ref and dis are uint8 H x W x 3 arrays
     as released (times `size`, Lanczos, both images alike), ppd the matching pixels per degree. Sorted by reference, so
     each reference is decoded once."""
     from .imgio import load_rgb, resize
     root = root or default_root()
-    S = select(labels if labels is not None else load_labels(root=root), split=split, level=level, db=db, types=types,
+    S = select(labels if labels is not None else load_labels(root=root), split=split, tier=tier, db=db, types=types,
                levels=levels)
     cur = (None, None)
     for r in S.sort_values(['database', 'reference', 'image']).itertuples(index=False):

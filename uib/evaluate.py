@@ -3,7 +3,7 @@
 A model is a distance f(ref, dis, ppd) -> float (larger = more different; negate similarities). Its scores are compared
 with the human response, always with Spearman or Pearson and no logistic fit:
 
-Level A, pooled on the JOD scale
+Tier A, pooled on the JOD scale
   global          all the images, each with the same weight, with a 95% interval resampling photographs
   weighted        the same Spearman with the same weight for every distortion type (canonical type, or the type of
                   its database), so that types with many images do not dominate
@@ -13,14 +13,14 @@ Level A, pooled on the JOD scale
   observer        percentage of the cells (more than four images) in which the model reaches the single observer of
                   the cell, computed on the images of the evaluated split
   ceilings        r_max = sqrt(reliability) from the measurement noise, and against a different experiment
-  without_its_data  global / cell Spearman on all the images of level A (any split) that the model did not use for
+  without_its_data  global / cell Spearman on all the images of tier A (any split) that the model did not use for
                   training: without its training databases and without their photographs wherever they appear
   common          the same on the images that none of the 21 metrics of the paper used (KonFiG-IQA and CID:GD)
-  per_database    the same components inside each database of level A
-Level B, orderings: Spearman within every database (levels A and B), globally, within type and within cell, never pooled
+  per_database    the same components inside each database of tier A
+Tier B, orderings: Spearman within every database (tiers A and B), globally, within type and within cell, never pooled
 BAPPS: 2AFC agreement with the judges (mean of the six validation sets, human ceiling) and JND average precision
-Ranking A -> B (several models): Spearman over the models between their level-A correlation and their correlation on
-each database of level B
+Ranking A -> B (several models): Spearman over the models between their tier-A correlation and their correlation on
+each database of tier B
 Groups (optional): models indistinguishable from the best of every column (paired bootstrap, one-sided, Holm, 0.05)
 """
 import importlib, importlib.util, inspect, json, os, sys, time
@@ -28,7 +28,7 @@ import importlib, importlib.util, inspect, json, os, sys, time
 import numpy as np
 import pandas as pd
 
-from .labels import (BAPPS, CONTAMINATION, IMPLIES, LEVEL_A, LEVEL_B, WITHHELD, _data, default_root, effective_ppd, has_data,
+from .labels import (BAPPS, CONTAMINATION, IMPLIES, TIER_A, TIER_B, WITHHELD, _data, default_root, effective_ppd, has_data,
                      iter_pairs, load_bapps, load_json, load_labels, select)
 from .stats import (best_group, pearson, reliability_experiments, reliability_noise, single_observer, spearman,
                     wspearman)
@@ -38,7 +38,7 @@ SIGN = {'psnr': -1, 'ssim': -1, 'ms_ssim': -1, 'fsim': -1, 'vif': -1, 'cvvdp': -
         'lpips-vgg': 1, 'dists': 1, 'ppnet': 1, 'ppnet_bio': 1, 'gmsd': 1, 'vsi': -1, 'mad': 1, 'cw_ssim': -1,
         'stlpips': 1, 'topiq_fr': -1, 'afine_all': 1, 'pieapp': 1, 'comb_r': 1, 'comb_l3': 1, 'comb_cell': 1}
 BASELINES = [m for m in SIGN if not m.startswith('comb_')]          # the 21 metrics of the paper
-TRAINED = ['comb_r', 'comb_l3', 'comb_cell']                        # the combinations trained on level A (paper, Sec. 4.2)
+TRAINED = ['comb_r', 'comb_l3', 'comb_cell']                        # the combinations trained on tier A (paper, Sec. 4.2)
 MIN = 5                                                             # groups (types, cells) need more than four images
 
 
@@ -68,7 +68,7 @@ def training_of(name, trained_on=None):
     return sorted(set(out))
 
 
-# ---------------------------------------------------------------------------------------------------- level A
+# ---------------------------------------------------------------------------------------------------- tier A
 def _groups(d, by):
     return [g for _, g in d.groupby(by) if len(g) >= MIN] if by else [d]
 
@@ -141,7 +141,7 @@ def clean_mask(A, dbs, photos_of):
 
 
 def level_A(A, A_all, names, training, n_boot, photos_of):
-    """A: level A on the evaluated split; A_all: level A, all images (for 'without its data' and 'common')."""
+    """A: tier A on the evaluated split; A_all: tier A, all images (for 'without its data' and 'common')."""
     res = components(A, names)
     w = 1 / A.groupby('canon_or_type').image.transform('size')
     cm = {m: A.groupby('cell')[[m, 'response']].mean() for m in names}
@@ -154,7 +154,7 @@ def level_A(A, A_all, names, training, n_boot, photos_of):
         r['between_cells'] = spearman(cm[m][m], cm[m].response)
         r['observer'] = observer_pct(A, m)
         tr = training[m]
-        if m in TRAINED:                     # trained on the training split of level A: only the test images
+        if m in TRAINED:                     # trained on the training split of tier A: only the test images
             r['without_its_data'] = _stats(common[common.split == 'test'], m)
             r['common'] = r['without_its_data']
         else:
@@ -167,12 +167,12 @@ def level_A(A, A_all, names, training, n_boot, photos_of):
     return res
 
 
-# ---------------------------------------------------------------------------------------------------- level B
+# ---------------------------------------------------------------------------------------------------- tier B
 def level_B(d, names, training):
-    """Orderings within every database (levels A and B): Spearman globally, median within type and within cell."""
+    """Orderings within every database (tiers A and B): Spearman globally, median within type and within cell."""
     out = {}
     for db, g in d.groupby('database'):
-        r = {'n_img': int(len(g)), 'level': g.level_AB.iloc[0]}
+        r = {'n_img': int(len(g)), 'tier': g.tier.iloc[0]}
         for how, by in (('global', None), ('type', 'canon_or_type'), ('cell', 'cell')):
             G = _groups(g, by)
             r[how] = {m: _median([spearman(h[m], h.response) for h in G]) for m in names}
@@ -297,7 +297,7 @@ def _check_names(names, labels=None):
 
 
 def evaluate_scores(scores, names=None, split='test', trained_on=None, n_boot=200, groups=False, n_boot_groups=500,
-                    with_baselines=True, root=None, labels=None, level=None, db=None, types=None, levels=None):
+                    with_baselines=True, root=None, labels=None, tier=None, db=None, types=None, levels=None):
     """Applies the protocol to precomputed distances.
     scores: DataFrame indexed by key ('sb:<database>:<image>' for the pairs of the UIB, '2afc:test/<subset>/<idx>:p0'
     and ':p1' for the BAPPS 2AFC triplets, 'jnd:<subset>/<idx>' for BAPPS JND), one column per model, values that
@@ -305,7 +305,7 @@ def evaluate_scores(scores, names=None, split='test', trained_on=None, n_boot=20
     trained_on: {model: [databases]} declared by you (the metrics of the paper carry their own, see labels.CONTAMINATION).
     with_baselines: add the 21 metrics and the 3 trained combinations of the paper (where precomputed), so that your
     model is placed among them (groups, ranking A -> B).
-    split: 'test' (default) or 'all'. level, db, types, levels: subsets of the UIB (the protocol still applies)."""
+    split: 'test' (default) or 'all'. tier, db, types, levels: subsets of the UIB (the protocol still applies)."""
     scores = scores.copy()
     names = list(names or scores.columns)
     _check_names(names, labels)
@@ -319,26 +319,26 @@ def evaluate_scores(scores, names=None, split='test', trained_on=None, n_boot=20
     training = {m: training_of(m, trained_on.get(m)) for m in names}
     S = labels if labels is not None else load_labels(root=root)
     S_all = S.copy()
-    S = select(S, split=split, level=level, db=db, types=types, levels=levels)
+    S = select(S, split=split, tier=tier, db=db, types=types, levels=levels)
     S = S[S.response.notna()]                                     # CID:GD without the authors' files
     X = scores.reindex(key_of(S.database, S.image).values)
     d = pd.concat([S.reset_index(drop=True), X.reset_index(drop=True)[names]], axis=1)
     scored = lambda F: np.isfinite(F[primary].astype(float)).any(axis=1) if primary else np.ones(len(F), bool)
     d = d[scored(d)].reset_index(drop=True)
-    res = dict(split=split, models=names, training=training, filters=dict(level=level, db=db, types=types, levels=levels),
+    res = dict(split=split, models=names, training=training, filters=dict(tier=tier, db=db, types=types, levels=levels),
                databases=sorted(d.database.unique()))
-    missing = sorted(set(LEVEL_A) - set(d[d.level_AB == 'A'].database)) if level != 'B' and not db else []
+    missing = sorted(set(TIER_A) - set(d[d.tier == 'A'].database)) if tier != 'B' and not db else []
     if missing:
-        res['warning'] = f'level A without {", ".join(missing)}: pooled values are not comparable with the paper'
-    A = d[d.level_AB == 'A']
-    if level in (None, 'A') and len(A):
-        Aa = S_all[(S_all.level_AB == 'A') & S_all.response.notna()]
+        res['warning'] = f'tier A without {", ".join(missing)}: pooled values are not comparable with the paper'
+    A = d[d.tier == 'A']
+    if tier in (None, 'A') and len(A):
+        Aa = S_all[(S_all.tier == 'A') & S_all.response.notna()]
         Aa = pd.concat([Aa.reset_index(drop=True), scores.reindex(key_of(Aa.database, Aa.image).values).reset_index(drop=True)[names]], axis=1)
         Aa = Aa[scored(Aa)].reset_index(drop=True)
         photos_of = {k: set(g.photo) for k, g in S_all.groupby('database')}
         res['A'] = level_A(A.reset_index(drop=True), Aa, names, training, n_boot, photos_of)
     S2 = SJ = None
-    if level in (None, 'B'):
+    if tier in (None, 'B'):
         res['B'] = level_B(d, names, training)
         if not db or any(b in str(db) for b in ('bapps',)):
             S2, SJ = _bapps_labels(root)
@@ -356,7 +356,7 @@ def evaluate_scores(scores, names=None, split='test', trained_on=None, n_boot=20
     if 'A' in res and 'B' in res and len(names) >= 5:
         a = res['A']; rk = {}
         for dbB, r in res['B'].items():
-            if dbB.startswith('bapps') or r.get('level') != 'B':
+            if dbB.startswith('bapps') or r.get('tier') != 'B':
                 continue
             rk[dbB] = {h: spearman([a[h]['metrics'][m]['spearman'] for m in names], [r[h][m] for m in names]) for h in ('global', 'cell')}
         if 'bapps_2afc' in res['B']:
@@ -388,7 +388,7 @@ def _write_scores(out, name, path):
     pd.DataFrame({name: pd.Series(out, dtype=float)}).to_csv(tmp, index_label='key'); os.replace(tmp, path)
 
 
-def compute_scores(fn, name='model', split='test', root=None, size=1.0, device=None, bapps=True, db=None, level=None,
+def compute_scores(fn, name='model', split='test', root=None, size=1.0, device=None, bapps=True, db=None, tier=None,
                    types=None, levels=None, progress=True, checkpoint=None, resume=False, every=60):
     """Distances of the model on every pair of the cache (and on the BAPPS validation patches).
     checkpoint: CSV (key, name) rewritten every `every` seconds while computing and at the end. resume: start from the
@@ -416,10 +416,10 @@ def compute_scores(fn, name='model', split='test', root=None, size=1.0, device=N
         L = load_labels(root=root)
         if out:                                   # skip the pairs already scored before their images are decoded
             L = L[~pd.Index(key_of(L.database, L.image)).isin(out.keys())]
-        for r, ref, dis, ppd in iter_pairs(root=root, split=split, level=level, db=db, types=types, levels=levels,
+        for r, ref, dis, ppd in iter_pairs(root=root, split=split, tier=tier, db=db, types=types, levels=levels,
                                            size=size, labels=L):
             out[key_of(r.database, r.image)] = float(fn(ref, dis, ppd, **kw)); tick()
-        if bapps and level != 'A' and not db:
+        if bapps and tier != 'A' and not db:
             from .imgio import resize
             b = os.path.join(root, 'bapps')
             for task in ('2afc', 'jnd'):
@@ -456,7 +456,7 @@ def compute_scores(fn, name='model', split='test', root=None, size=1.0, device=N
 
 
 def evaluate(fn, name=None, split='test', trained_on=None, sizes=(1,), root=None, device=None, n_boot=200, groups=False,
-             with_baselines=True, bapps=True, scores_out=None, level=None, db=None, types=None, levels=None, resume=False):
+             with_baselines=True, bapps=True, scores_out=None, tier=None, db=None, types=None, levels=None, resume=False):
     """Computes the distances of fn on the pairs in the cache and applies the protocol (evaluate_scores).
     trained_on: databases fn was trained or tuned on (list or comma-separated). sizes: relative image sizes (the images
     are resampled, Lanczos, and ppd scaled). scores_out: CSV of the distances, saved while they are computed (a
@@ -468,12 +468,12 @@ def evaluate(fn, name=None, split='test', trained_on=None, sizes=(1,), root=None
     res = {}
     for s in sizes:
         path = None if not scores_out else scores_out if len(sizes) == 1 else f'{os.path.splitext(scores_out)[0]}_size{s}.csv'
-        sc = compute_scores(fn, name, split, root, float(s), device, bapps, db, level, types, levels, checkpoint=path,
+        sc = compute_scores(fn, name, split, root, float(s), device, bapps, db, tier, types, levels, checkpoint=path,
                             resume=resume)
         if path:
             print(f'  scores -> {path}', flush=True)
         r = evaluate_scores(sc, [name], split, {name: tr}, n_boot, groups, with_baselines=with_baselines and float(s) == 1,
-                            root=root, level=level, db=db, types=types, levels=levels)
+                            root=root, tier=tier, db=db, types=types, levels=levels)
         r['model'] = name; r['size'] = float(s); res[f'size {s}'] = r
     return res[next(iter(res))] if len(res) == 1 else res
 
@@ -496,7 +496,7 @@ def report(res, focus=None):
         print('WARNING:', res['warning'])
     if 'A' in res:
         A = res['A']
-        print(f'\nLevel A, {res["split"]} split, {A["n_img"]} images (Spearman / Pearson, no logistic fit)')
+        print(f'\nTier A, {res["split"]} split, {A["n_img"]} images (Spearman / Pearson, no logistic fit)')
         print(f'{"model":14s} {"global":>12s} {"95% CI":>13s} {"weighted":>9s} {"between":>8s} {"type":>12s} {"cell":>12s} {"obs":>5s}  {"without its data":>17s} {"common":>12s}')
         print(f'{"ceiling noise":14s} {_f(A["global"]["r_max"]):>12s} {"":>13s} {"":>9s} {"":>8s} {_f(A["type"]["r_max"]):>12s} {_f(A["cell"]["r_max"]):>12s}')
         print(f'{"ceiling exper.":14s} {_f(A["global"]["r_max_lab"]):>12s} {"":>13s} {"":>9s} {"":>8s} {_f(A["type"]["r_max_lab"]):>12s} {_f(A["cell"]["r_max_lab"]):>12s}')
@@ -510,10 +510,10 @@ def report(res, focus=None):
                     b('A:weighted', m, _f(g['weighted'])), _f(g['between_cells']),
                     b('A:type', m, _f(t['spearman']) + '/' + _f(t['pearson'])), b('A:cell', m, _f(c['spearman']) + '/' + _f(c['pearson'])),
                     obs, wds, cms]
-            print('%-13s%s %12s %13s %9s %8s %12s %12s %5s  %17s %12s' % (m[:13], star(m, LEVEL_A), *cols))
-        print('^ trained or tuned on databases of level A.' + (' * indistinguishable from the best of the column.' if G else ''))
+            print('%-13s%s %12s %13s %9s %8s %12s %12s %5s  %17s %12s' % (m[:13], star(m, TIER_A), *cols))
+        print('^ trained or tuned on databases of tier A.' + (' * indistinguishable from the best of the column.' if G else ''))
     if 'B' in res:
-        order = LEVEL_A + LEVEL_B
+        order = TIER_A + TIER_B
         dbs = sorted([k for k in res['B'] if not k.startswith('bapps')], key=lambda x: order.index(x) if x in order else 99)
         print(f'\nOrderings within each database ({res["split"]} split, Spearman over all its images; ^ trained on it)')
         print(f'{"model":14s}' + ''.join(f'{x[:9]:>10s}' for x in dbs) + ('     2AFC' if 'bapps_2afc' in res['B'] else '') + ('   JND AP' if 'bapps_jnd' in res['B'] else ''))
@@ -527,7 +527,7 @@ def report(res, focus=None):
         if 'bapps_2afc' in res['B']:
             print(f'BAPPS 2AFC human ceiling {res["B"]["bapps_2afc"]["human"]:.2f}')
     if res.get('ranking_A_to_B'):
-        print('\nRanking of the models on level A against their ranking on each database of level B (Spearman over models)')
+        print('\nRanking of the models on tier A against their ranking on each database of tier B (Spearman over models)')
         for k, v in res['ranking_A_to_B'].items():
             print(f'  {k:10s} ' + '  '.join(f'{h} {_f(x)}' for h, x in v.items()))
 

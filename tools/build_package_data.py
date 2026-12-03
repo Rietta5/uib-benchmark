@@ -5,7 +5,7 @@ It only reads the project. Run from the root of this repository:
 
 Writes
   labels.csv.gz      data/superbase/meta.csv without local paths, plus the cells of the paper (cells.py: one canonical
-                     type at one merged level over databases, level A; database x type x level elsewhere); the responses
+                     type at one merged level over databases, tier A; database x type x level elsewhere); the responses
                      of the WITHHELD databases (none since CID:GD became public) are left empty
   bapps_2afc.csv.gz  human judgements of the BAPPS validation sets (2AFC: judge; JND: same), without local paths
   bapps_jnd.csv.gz
@@ -46,6 +46,7 @@ def labels():
     S = S.drop(columns=[c for c in ('path_ref', 'path_dis', 'rmse_sb', 'resample', 'ctype', 'mlevel') if c in S])
     for d in WITHHELD:                                     # not public: filled locally by the downloader
         S.loc[S.database == d, ['response', 'response_native']] = np.nan
+    S = S.rename(columns={'level_AB': 'tier'})            # tier A or B of the UIB ('level' is the level of a distortion)
     S.to_csv(os.path.join(OUT, 'labels.csv.gz'), index=False, compression='gzip')
     print('labels:', len(S), 'rows,', S.database.nunique(), 'databases,', S.cell.nunique(), 'cells')
     return S

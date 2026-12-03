@@ -20,11 +20,11 @@ def test_labels(labels):
     assert len(labels) == 44130
     assert set(labels.database) == set(uib.labels.DATABASES)
     assert not {'path_ref', 'path_dis', 'resample'} & set(labels.columns)
-    for c in ('database', 'level_AB', 'image', 'reference', 'photo', 'type', 'canon_type', 'level', 'rmse', 'response',
+    for c in ('database', 'tier', 'image', 'reference', 'photo', 'type', 'canon_type', 'level', 'rmse', 'response',
               'se', 'ppd', 'split', 'cell', 'microcell'):
         assert c in labels
-    lv = labels.groupby('database').level_AB.first()
-    assert set(lv[lv == 'A'].index) == set(uib.labels.LEVEL_A)
+    lv = labels.groupby('database').tier.first()
+    assert set(lv[lv == 'A'].index) == set(uib.labels.TIER_A)
     assert (labels.groupby('photo').split.nunique() == 1).all()            # photographs never straddle the split
     ppd = labels.groupby('database').ppd.first()                          # images as released: geometry of each experiment
     assert ppd['csiq'] == 45.4 and ppd['raid'] == 63.4 and ppd['cidiq_100'] == 63.2 and ppd['tid2013'] == 31.25
@@ -32,7 +32,7 @@ def test_labels(labels):
     assert labels[labels.database == 'cidgd'].response.notna().all()      # CID:GD is public (Zenodo, CC BY 4.0)
     n = labels.groupby('database').size()
     assert n['tid2013'] == 3000 and n['kadid10k'] == 9805 and n['pipal'] == 23200 and n['cidgd'] == 392
-    assert labels[labels.level_AB == 'A'].cell.nunique() < labels[labels.level_AB == 'A'].microcell.nunique()
+    assert labels[labels.tier == 'A'].cell.nunique() < labels[labels.tier == 'A'].microcell.nunique()
 
 
 def test_alignment():
@@ -84,7 +84,7 @@ def test_level_B_never_pools():
     rows = []
     for db, off in (('x', 0.0), ('y', 100.0)):
         for i in range(30):
-            rows.append(dict(database=db, level_AB='B', image=f'{db}{i}', reference='r', photo=f'{db}{i // 5}', type='t',
+            rows.append(dict(database=db, tier='B', image=f'{db}{i}', reference='r', photo=f'{db}{i // 5}', type='t',
                              canon_type=None, canon_or_type=f'{db}:t', level=str(i % 3), cell=f'{db}|t|{i % 3}',
                              microcell=f'{db}|t|{i % 3}', split='test', response=i + (100 - off), se=np.nan, se_imp=np.nan))
     S = pd.DataFrame(rows); sc = pd.DataFrame({'m': [i + off for off in (0., 100.) for i in range(30)]},
@@ -103,7 +103,7 @@ def test_without_its_data_drops_photographs():
     assert 'tid2013' not in w['databases']
     S = uib.load_labels()
     kodak = set(S[S.database == 'tid2013'].photo)
-    assert w['n_img'] == (S[(S.level_AB == 'A') & S.response.notna()].pipe(lambda d: d[(d.database != 'tid2013') & ~d.photo.isin(kodak)])).shape[0]
+    assert w['n_img'] == (S[(S.tier == 'A') & S.response.notna()].pipe(lambda d: d[(d.database != 'tid2013') & ~d.photo.isin(kodak)])).shape[0]
     assert res['A']['common_set']['databases'] == ['cidgd', 'konfig']  # as in the paper: KonFiG-IQA and CID:GD
 
 
@@ -116,7 +116,7 @@ def test_psnr_evaluate(fake_root, labels):
     g = res['A']['global']['metrics']['mine']
     assert g['spearman'] > 0.3 and len(g['ci']) == 2 and np.isfinite(g['weighted'])
     assert np.isfinite(res['A']['global']['r_max'])                    # TID2013 releases standard errors
-    assert 'warning' in res                                            # not every database of level A is in the cache
+    assert 'warning' in res                                            # not every database of tier A is in the cache
     # our PSNR gives the same orderings as the precomputed PSNR of the paper on the same pairs
     for db in ('tid2013', 'csiq'):
         assert res['B'][db]['global']['mine'] == pytest.approx(res['B'][db]['global']['psnr'], abs=0.01)
@@ -129,19 +129,19 @@ def test_psnr_evaluate(fake_root, labels):
 
 def test_download_levels():
     from uib.download import expand
-    from uib.labels import LEVEL_A, LEVEL_B
-    assert expand(None, 'A') == LEVEL_A and expand(None, 'B') == LEVEL_B + ['bapps']
+    from uib.labels import TIER_A, TIER_B
+    assert expand(None, 'A') == TIER_A and expand(None, 'B') == TIER_B + ['bapps']
     assert expand('upiq,pipal', 'A') == ['tid2013', 'live'] and expand('upiq,pipal', 'B') == ['pipal']
-    assert len(expand(None)) == len(LEVEL_A + LEVEL_B) + 1
+    assert len(expand(None)) == len(TIER_A + TIER_B) + 1
     with pytest.raises(ValueError):
         expand(None, 'C')
 
 
 @needs_project
 def test_evaluate_one_level(fake_root):
-    a = uib.evaluate(psnr_distance, name='mine', root=fake_root, level='A', with_baselines=False, **FAST)
+    a = uib.evaluate(psnr_distance, name='mine', root=fake_root, tier='A', with_baselines=False, **FAST)
     assert 'A' in a and 'B' not in a
-    b = uib.evaluate(psnr_distance, name='mine', root=fake_root, level='B', with_baselines=False, **FAST)
+    b = uib.evaluate(psnr_distance, name='mine', root=fake_root, tier='B', with_baselines=False, **FAST)
     assert 'A' not in b and {'cifar30', 'bapps_2afc', 'bapps_jnd'} <= set(b['B'])
 
 

@@ -12,7 +12,7 @@ import numpy as np
 from PIL import Image
 
 from .imgio import file_hash, pixel_md5
-from .labels import DATABASES, LEVEL_A, LEVEL_B, default_root, image_path, load_json, load_labels
+from .labels import DATABASES, TIER_A, TIER_B, default_root, image_path, load_json, load_labels
 from .sources import ALIASES, SOURCES
 
 UA = 'Mozilla/5.0 (X11; Linux x86_64) uib-downloader'
@@ -23,11 +23,11 @@ class ManualStepRequired(RuntimeError):
     pass
 
 
-def expand(dbs, level=None):
-    """Databases to fetch. level 'A' or 'B' restricts them to that level (BAPPS goes with level B)."""
-    lev = {'A': LEVEL_A, 'B': LEVEL_B + ['bapps']}.get(level)
-    if level is not None and lev is None:
-        raise ValueError(f'level must be A or B, not {level!r}')
+def expand(dbs, tier=None):
+    """Databases to fetch. tier 'A' or 'B' restricts them to that tier (BAPPS goes with tier B)."""
+    lev = {'A': TIER_A, 'B': TIER_B + ['bapps']}.get(tier)
+    if tier is not None and lev is None:
+        raise ValueError(f'tier must be A or B, not {tier!r}')
     if dbs is None or dbs == 'all' or dbs == ['all']:
         return list(lev) if lev else DATABASES + ['bapps']
     if lev:
@@ -449,12 +449,12 @@ def download_one(db, root, archive=None, keep=False, bapps_train=False, labels=N
     raise ManualStepRequired(f'{db}: no automatic source worked:\n    ' + '\n    '.join(errors) + '\n  ' + S['manual'].format(db=db))
 
 
-def download(db=None, root=None, archive=None, keep_archives=True, keep_staging=False, bapps_train=False, level=None):
+def download(db=None, root=None, archive=None, keep_archives=True, keep_staging=False, bapps_train=False, tier=None):
     """Downloads and converts the databases into the cache. db: name, list, comma-separated string or None (all).
-    archive: a local archive or folder (single database), or a dict {database: path}. level: 'A' or 'B' (only
-    that level, BAPPS with B). Returns {db: status}."""
+    archive: a local archive or folder (single database), or a dict {database: path}. tier: 'A' or 'B' (only
+    that tier, BAPPS with B). Returns {db: status}."""
     root = os.path.abspath(os.path.expanduser(root or default_root())); os.makedirs(root, exist_ok=True)
-    dbs = expand(db, level)
+    dbs = expand(db, tier)
     arch = archive if isinstance(archive, dict) else ({d: archive for d in dbs} if archive else {})
     if archive and not isinstance(archive, dict) and len({str(SOURCES[d]['candidates'][0]['file']) for d in dbs}) > 1 \
             and not set(dbs) <= {'tid2013', 'live'}:
