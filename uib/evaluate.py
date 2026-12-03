@@ -288,6 +288,14 @@ def _bapps_labels(root):
     return out
 
 
+def _check_names(names, labels=None):
+    """Model names share a table with the label columns: a model called 'rmse' or 'level' would shadow them."""
+    cols = set(labels.columns) if labels is not None else set(load_labels().columns)
+    bad = sorted(set(names) & cols)
+    if bad:
+        raise ValueError(f'model name(s) {", ".join(bad)} clash with label columns; choose another name (--name)')
+
+
 def evaluate_scores(scores, names=None, split='test', trained_on=None, n_boot=200, groups=False, n_boot_groups=500,
                     with_baselines=True, root=None, labels=None, level=None, db=None, types=None, levels=None):
     """Applies the protocol to precomputed distances.
@@ -300,6 +308,7 @@ def evaluate_scores(scores, names=None, split='test', trained_on=None, n_boot=20
     split: 'test' (default) or 'all'. level, db, types, levels: subsets of the UIB (the protocol still applies)."""
     scores = scores.copy()
     names = list(names or scores.columns)
+    _check_names(names, labels)
     primary = list(names)                    # the models asked for: only the pairs they were scored on are evaluated
     if with_baselines:
         Bm = load_baselines()
@@ -394,8 +403,9 @@ def compute_scores(fn, name='model', split='test', root=None, size=1.0, device=N
 
             def arr(spec):
                 fn_, a, i = spec[4:].split('#')
-                if fn_ not in cache:
-                    cache[fn_] = np.load(os.path.join(b, fn_))
+                if fn_ not in cache:   # decompress once: indexing an NpzFile re-reads the whole array every time
+                    with np.load(os.path.join(b, fn_)) as z:
+                        cache[fn_] = {k: z[k] for k in z.files}
                 return resize(cache[fn_][a][int(i)], size)
             ppd = effective_ppd(None, size)
             for r in T.itertuples(index=False):
@@ -405,6 +415,9 @@ def compute_scores(fn, name='model', split='test', root=None, size=1.0, device=N
                     out[k + ':p1'] = float(fn(ref, arr(r.path_p1), ppd, **kw))
                 else:
                     out[f'jnd:{r.subset}/{r.idx}'] = float(fn(arr(r.path_p0), arr(r.path_p1), ppd, **kw))
+                n += 1
+                if progress and n % 1000 == 0:
+                    print(f'  {name}: {n} pairs (BAPPS {task})', flush=True)
     return pd.DataFrame({name: pd.Series(out, dtype=float)})
 
 
@@ -415,6 +428,7 @@ def evaluate(fn, name=None, split='test', trained_on=None, sizes=(1,), root=None
     are resampled, Lanczos, and ppd scaled). Returns {'size <s>': result} if several sizes, else the result."""
     name = name or getattr(fn, '__name__', 'model')
     tr = trained_on.split(',') if isinstance(trained_on, str) else (trained_on or [])
+    _check_names([name])                     # before computing: the scores take minutes
     res = {}
     for s in sizes:
         sc = compute_scores(fn, name, split, root, float(s), device, bapps, db, level, types, levels)
