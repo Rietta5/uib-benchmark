@@ -178,6 +178,37 @@ def test_model_name_clashing_with_a_label_column(tmp_path):
     assert not called
 
 
+def test_scores_checkpoint_and_resume(tmp_path):
+    # a model that fails half way keeps what it computed; --resume computes only the missing pairs, same scores
+    from PIL import Image
+    from uib.evaluate import compute_scores
+    from uib.labels import image_path
+    root = str(tmp_path); rng = np.random.default_rng(0)
+    S = uib.load_labels(); S = S[S.database == 'csiq'].head(6)
+    for f in set(S.reference) | set(S.image):
+        os.makedirs(os.path.dirname(image_path(root, 'csiq', f)), exist_ok=True)
+        Image.fromarray(rng.integers(0, 256, (8, 8, 3), dtype=np.uint8)).save(image_path(root, 'csiq', f))
+    ck = str(tmp_path / 'scores.csv'); calls = []
+
+    def f(a, b, p, fail_after=None):
+        calls.append(1)
+        if fail_after is not None and len(calls) > fail_after:
+            raise RuntimeError('model crashed')
+        return float(np.abs(a.astype(int) - b).mean())
+    full = compute_scores(f, 'm', split='all', root=root, db='csiq', progress=False)
+    calls.clear()
+    with pytest.raises(RuntimeError):
+        compute_scores(lambda a, b, p: f(a, b, p, fail_after=4), 'm', split='all', root=root, db='csiq',
+                       checkpoint=ck, progress=False)
+    assert len(pd.read_csv(ck)) == 4                                      # saved although the model failed
+    calls.clear()
+    sc = compute_scores(f, 'm', split='all', root=root, db='csiq', checkpoint=ck, resume=True, progress=False)
+    assert len(calls) == 2 and len(sc) == 6
+    pd.testing.assert_frame_equal(sc.sort_index(), full.sort_index())
+    with pytest.raises(ValueError, match='no column'):
+        compute_scores(f, 'other', root=root, db='csiq', checkpoint=ck, resume=True, progress=False)
+
+
 # ---------------------------------------------------------------------------------------------------- downloader
 @pytest.mark.skipif(not project_has('data', 'cidgd', 'x', 'zscores.xlsx'), reason='no local CID:GD files')
 def test_convert_cidgd(tmp_path):

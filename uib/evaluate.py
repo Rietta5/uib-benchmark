@@ -23,7 +23,7 @@ Ranking A -> B (several models): Spearman over the models between their level-A 
 each database of level B
 Groups (optional): models indistinguishable from the best of every column (paired bootstrap, one-sided, Holm, 0.05)
 """
-import importlib, importlib.util, inspect, json, os, sys
+import importlib, importlib.util, inspect, json, os, sys, time
 
 import numpy as np
 import pandas as pd
@@ -382,58 +382,96 @@ def load_metric(spec):
     return getattr(m, fn)
 
 
+def _write_scores(out, name, path):
+    """Scores CSV (key, name), written atomically: an interrupted write never leaves a truncated checkpoint."""
+    tmp = f'{path}.tmp'
+    pd.DataFrame({name: pd.Series(out, dtype=float)}).to_csv(tmp, index_label='key'); os.replace(tmp, path)
+
+
 def compute_scores(fn, name='model', split='test', root=None, size=1.0, device=None, bapps=True, db=None, level=None,
-                   types=None, levels=None, progress=True):
-    """Distances of the model on every pair of the cache (and on the BAPPS validation patches)."""
+                   types=None, levels=None, progress=True, checkpoint=None, resume=False, every=60):
+    """Distances of the model on every pair of the cache (and on the BAPPS validation patches).
+    checkpoint: CSV (key, name) rewritten every `every` seconds while computing and at the end. resume: start from the
+    scores already in `checkpoint` and compute only the missing pairs."""
     root = root or default_root()
     kw = {'device': device} if device is not None and 'device' in inspect.signature(fn).parameters else {}
     out, n = {}, 0
-    for r, ref, dis, ppd in iter_pairs(root=root, split=split, level=level, db=db, types=types, levels=levels, size=size):
-        out[key_of(r.database, r.image)] = float(fn(ref, dis, ppd, **kw)); n += 1
-        if progress and n % 1000 == 0:
-            print(f'  {name}: {n} pairs', flush=True)
-    if bapps and level != 'A' and not db:
-        from .imgio import resize
-        b = os.path.join(root, 'bapps')
-        for task in ('2afc', 'jnd'):
-            f = os.path.join(b, f'bapps_{task}.csv')
-            if not os.path.exists(f):
-                continue
-            T = pd.read_csv(f, dtype={'idx': str}); T = T[T.split == 'test']; cache = {}
+    if resume and checkpoint and os.path.exists(checkpoint):
+        old = pd.read_csv(checkpoint).set_index('key')
+        if name not in old.columns:
+            raise ValueError(f'{checkpoint} has no column {name!r} (columns: {", ".join(old.columns)})')
+        out = old[name].dropna().to_dict()
+        if progress:
+            print(f'  {name}: resuming, {len(out)} pairs already in {checkpoint}', flush=True)
+    last = time.time()
 
-            def arr(spec):
-                fn_, a, i = spec[4:].split('#')
-                if fn_ not in cache:   # decompress once: indexing an NpzFile re-reads the whole array every time
-                    with np.load(os.path.join(b, fn_)) as z:
-                        cache[fn_] = {k: z[k] for k in z.files}
-                return resize(cache[fn_][a][int(i)], size)
-            ppd = effective_ppd(None, size)
-            for r in T.itertuples(index=False):
-                if task == '2afc':
-                    ref = arr(r.path_ref); k = f'2afc:test/{r.subset}/{r.idx}'
-                    out[k + ':p0'] = float(fn(ref, arr(r.path_p0), ppd, **kw))
-                    out[k + ':p1'] = float(fn(ref, arr(r.path_p1), ppd, **kw))
-                else:
-                    out[f'jnd:{r.subset}/{r.idx}'] = float(fn(arr(r.path_p0), arr(r.path_p1), ppd, **kw))
-                n += 1
-                if progress and n % 1000 == 0:
-                    print(f'  {name}: {n} pairs (BAPPS {task})', flush=True)
+    def tick(where=''):
+        nonlocal n, last
+        n += 1
+        if progress and n % 1000 == 0:
+            print(f'  {name}: {n} pairs{where}', flush=True)
+        if checkpoint and time.time() - last > every:
+            _write_scores(out, name, checkpoint); last = time.time()
+    try:
+        L = load_labels(root=root)
+        if out:                                   # skip the pairs already scored before their images are decoded
+            L = L[~pd.Index(key_of(L.database, L.image)).isin(out.keys())]
+        for r, ref, dis, ppd in iter_pairs(root=root, split=split, level=level, db=db, types=types, levels=levels,
+                                           size=size, labels=L):
+            out[key_of(r.database, r.image)] = float(fn(ref, dis, ppd, **kw)); tick()
+        if bapps and level != 'A' and not db:
+            from .imgio import resize
+            b = os.path.join(root, 'bapps')
+            for task in ('2afc', 'jnd'):
+                f = os.path.join(b, f'bapps_{task}.csv')
+                if not os.path.exists(f):
+                    continue
+                T = pd.read_csv(f, dtype={'idx': str}); T = T[T.split == 'test']; cache = {}
+
+                def arr(spec):
+                    fn_, a, i = spec[4:].split('#')
+                    if fn_ not in cache:   # decompress once: indexing an NpzFile re-reads the whole array every time
+                        with np.load(os.path.join(b, fn_)) as z:
+                            cache[fn_] = {k: z[k] for k in z.files}
+                    return resize(cache[fn_][a][int(i)], size)
+                ppd = effective_ppd(None, size)
+                for r in T.itertuples(index=False):
+                    if task == '2afc':
+                        k = f'2afc:test/{r.subset}/{r.idx}'
+                        if k + ':p0' in out and k + ':p1' in out:
+                            continue
+                        ref = arr(r.path_ref)
+                        out[k + ':p0'] = float(fn(ref, arr(r.path_p0), ppd, **kw))
+                        out[k + ':p1'] = float(fn(ref, arr(r.path_p1), ppd, **kw))
+                    else:
+                        k = f'jnd:{r.subset}/{r.idx}'
+                        if k in out:
+                            continue
+                        out[k] = float(fn(arr(r.path_p0), arr(r.path_p1), ppd, **kw))
+                    tick(f' (BAPPS {task})')
+    finally:                                  # also on an error or Ctrl-C: what was computed is kept
+        if checkpoint:
+            _write_scores(out, name, checkpoint)
     return pd.DataFrame({name: pd.Series(out, dtype=float)})
 
 
 def evaluate(fn, name=None, split='test', trained_on=None, sizes=(1,), root=None, device=None, n_boot=200, groups=False,
-             with_baselines=True, bapps=True, scores_out=None, level=None, db=None, types=None, levels=None):
+             with_baselines=True, bapps=True, scores_out=None, level=None, db=None, types=None, levels=None, resume=False):
     """Computes the distances of fn on the pairs in the cache and applies the protocol (evaluate_scores).
     trained_on: databases fn was trained or tuned on (list or comma-separated). sizes: relative image sizes (the images
-    are resampled, Lanczos, and ppd scaled). Returns {'size <s>': result} if several sizes, else the result."""
+    are resampled, Lanczos, and ppd scaled). scores_out: CSV of the distances, saved while they are computed (a
+    checkpoint) and before the protocol runs; with resume=True an existing one is completed instead of recomputed.
+    Returns {'size <s>': result} if several sizes, else the result."""
     name = name or getattr(fn, '__name__', 'model')
     tr = trained_on.split(',') if isinstance(trained_on, str) else (trained_on or [])
     _check_names([name])                     # before computing: the scores take minutes
     res = {}
     for s in sizes:
-        sc = compute_scores(fn, name, split, root, float(s), device, bapps, db, level, types, levels)
-        if scores_out:
-            sc.to_csv(scores_out if len(sizes) == 1 else f'{os.path.splitext(scores_out)[0]}_size{s}.csv', index_label='key')
+        path = None if not scores_out else scores_out if len(sizes) == 1 else f'{os.path.splitext(scores_out)[0]}_size{s}.csv'
+        sc = compute_scores(fn, name, split, root, float(s), device, bapps, db, level, types, levels, checkpoint=path,
+                            resume=resume)
+        if path:
+            print(f'  scores -> {path}', flush=True)
         r = evaluate_scores(sc, [name], split, {name: tr}, n_boot, groups, with_baselines=with_baselines and float(s) == 1,
                             root=root, level=level, db=db, types=types, levels=levels)
         r['model'] = name; r['size'] = float(s); res[f'size {s}'] = r
