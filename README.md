@@ -134,8 +134,13 @@ uib evaluate --metric mymodule:my_distance --trained-on kadid10k        # declar
 uib evaluate --metric path/to/file.py:my_distance --split all --groups --out mine.json
 uib evaluate --metric ... --level A --db tid2013,kadid10k --types "Gaussian blur" --levels 1,2
 uib evaluate --metric ... --sizes 0.5,1,2 --save-scores scores.csv
+uib evaluate --metric ... --out mine.json --resume                       # continue an interrupted run
 uib scores scores.csv --trained-on "mine=kadid10k"                      # distances computed elsewhere
 ```
+
+The distances are saved while they are computed (every minute, and on an error or Ctrl-C) and before the protocol
+runs, in `--save-scores` or by default next to the results (`mine.scores.csv`; `--no-save-scores` to skip). `--resume`
+computes only the pairs missing from that file. The model name must not be a label column (`rmse`, `level`, ...).
 
 ```python
 import uib

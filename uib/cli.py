@@ -43,11 +43,15 @@ def _common(e):
 def _evaluate(a):
     from .evaluate import evaluate, load_metric, report, to_json
     fn = load_metric(a.metric); name = a.name or a.metric.rpartition(':')[2]
+    out = a.out or f'uib_{name}.json'
+    scores = None if a.no_save_scores else a.save_scores or f'{os.path.splitext(out)[0]}.scores.csv'
+    if a.resume and not scores:
+        raise SystemExit('--resume needs the scores file (--save-scores, not --no-save-scores)')
     res = evaluate(fn, name=name, split=a.split, trained_on=a.trained_on, sizes=[float(s) for s in a.sizes.split(',')],
                    root=a.root, device=a.device, n_boot=a.n_boot, groups=a.groups, with_baselines=not a.no_baselines,
-                   bapps=not a.no_bapps, scores_out=a.save_scores, level=a.level, db=a.db, types=a.types, levels=a.levels)
+                   bapps=not a.no_bapps, scores_out=scores, level=a.level, db=a.db, types=a.types, levels=a.levels,
+                   resume=a.resume)
     report(res)
-    out = a.out or f'uib_{name}.json'
     to_json(res, out); print(f'\nresults -> {out}')
     return 0
 
@@ -100,7 +104,10 @@ def main(argv=None):
     e.add_argument('--sizes', default='1', help='relative image sizes, e.g. 0.5,1,2 (images resampled, ppd scaled)')
     e.add_argument('--device', default=None, help='passed to the model if it has a `device` argument')
     e.add_argument('--no-bapps', action='store_true')
-    e.add_argument('--save-scores', default=None, help='CSV with the distance of every pair (key, model)')
+    e.add_argument('--save-scores', default=None, help='CSV with the distance of every pair (key, model), saved while '
+                   'computing; default: next to --out, <out>.scores.csv')
+    e.add_argument('--no-save-scores', action='store_true', help='do not save the distances')
+    e.add_argument('--resume', action='store_true', help='complete an existing --save-scores file instead of recomputing it')
     _common(e); e.set_defaults(fn=_evaluate)
 
     s = sub.add_parser('scores', parents=[common], help='evaluate precomputed distances (CSV: key, one column per model)')
