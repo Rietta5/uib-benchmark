@@ -58,7 +58,7 @@ def test_weighted_spearman():
     assert wspearman(x, y, w) == pytest.approx(1.0, abs=1e-6)
 
 
-def test_baselines_level_B_match_the_paper():
+def test_baselines_tier_B_match_the_paper():
     """Orderings within the public databases, test split: the values of Table 6 of the paper (2 decimals)."""
     res = evaluate_scores(pd.DataFrame(), [], 'test', n_boot=0, with_baselines=True, root='/nonexistent')
     B = res['B']
@@ -79,7 +79,7 @@ def test_baselines_level_B_match_the_paper():
     assert 'A' in res and not res.get('warning')
 
 
-def test_level_B_never_pools():
+def test_tier_B_never_pools():
     """Two databases perfectly ordered inside each but with opposite offsets: a pooled correlation would be poor."""
     rows = []
     for db, off in (('x', 0.0), ('y', 100.0)):
