@@ -140,7 +140,7 @@ def clean_mask(A, dbs, photos_of):
     return ~A.database.isin(dbs) & ~A.photo.isin(photos)
 
 
-def level_A(A, A_all, names, training, n_boot, photos_of):
+def tier_A(A, A_all, names, training, n_boot, photos_of):
     """A: tier A on the evaluated split; A_all: tier A, all images (for 'without its data' and 'common')."""
     res = components(A, names)
     w = 1 / A.groupby('canon_or_type').image.transform('size')
@@ -168,7 +168,7 @@ def level_A(A, A_all, names, training, n_boot, photos_of):
 
 
 # ---------------------------------------------------------------------------------------------------- tier B
-def level_B(d, names, training):
+def tier_B(d, names, training):
     """Orderings within every database (tiers A and B): Spearman globally, median within type and within cell."""
     out = {}
     for db, g in d.groupby('database'):
@@ -336,10 +336,10 @@ def evaluate_scores(scores, names=None, split='test', trained_on=None, n_boot=20
         Aa = pd.concat([Aa.reset_index(drop=True), scores.reindex(key_of(Aa.database, Aa.image).values).reset_index(drop=True)[names]], axis=1)
         Aa = Aa[scored(Aa)].reset_index(drop=True)
         photos_of = {k: set(g.photo) for k, g in S_all.groupby('database')}
-        res['A'] = level_A(A.reset_index(drop=True), Aa, names, training, n_boot, photos_of)
+        res['A'] = tier_A(A.reset_index(drop=True), Aa, names, training, n_boot, photos_of)
     S2 = SJ = None
     if tier in (None, 'B'):
-        res['B'] = level_B(d, names, training)
+        res['B'] = tier_B(d, names, training)
         if not db or any(b in str(db) for b in ('bapps',)):
             S2, SJ = _bapps_labels(root)
             if S2 is not None:
