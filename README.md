@@ -2,7 +2,7 @@
 
 Code and labels of the paper
 
-> N. Alabau-Bosque, J. Vila-Tomás, P. Hernández-Cámara, P. Daudén-Oliver, R. Montoliu, A. Hepburn, V. Laparra. *The Unified IQA Benchmark: a common scale, ceilings and
+> N. Alabau-Bosque, J. Vila-Tomás, P. Hernández-Cámara, P. Daudén-Oliver, R. Santos-Rodríguez, A. Hepburn, V. Laparra. *The Unified IQA Benchmark: a common scale, ceilings and
 > evaluation by components for full-reference image quality databases.* Displays (submitted), 2026. arXiv: [forthcoming].
 
 The UIB joins 14 subjective full-reference image-quality databases and BAPPS into one table with two tiers of
@@ -215,7 +215,7 @@ above and printed by `uib download`; cite the databases you use as well as the U
 
 ```bibtex
 @article{alabau2026uib,
-  author  = {Alabau-Bosque, Nuria and Vila-Tom{\'a}s, Jorge and Hern{\'a}ndez-C{\'a}mara, Pablo and Daud{\'e}n-Oliver, Paula and Montoliu, Ra{\'u}l and Hepburn, Alexander and Laparra, Valero},
+  author  = {Alabau-Bosque, Nuria and Vila-Tom{\'a}s, Jorge and Hern{\'a}ndez-C{\'a}mara, Pablo and Daud{\'e}n-Oliver, Paula and Santos-Rodr{\'i}guez, Ra{\'u}l and Hepburn, Alexander and Laparra, Valero},
   title   = {The Unified {IQA} Benchmark: a common scale, ceilings and evaluation by components for full-reference
              image quality databases},
   journal = {Displays (submitted)},
