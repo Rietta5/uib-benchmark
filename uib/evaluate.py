@@ -9,7 +9,8 @@ Tier A, pooled on the JOD scale
                   its database), so that types with many images do not dominate
   between_cells   Spearman between the mean model score and the mean response of every cell
   type / cell     median over distortion types / over cells (one canonical type at one level merged over databases)
-                  of the correlation within it: the cell is where only the image changes
+                  of the correlation within it: the cell is where only the image changes. Within cells, the median
+                  over the types of the median over the cells of each type, so that every type weighs the same
   observer        percentage of the cells (more than four images) in which the model reaches the single observer of
                   the cell, computed on the images of the evaluated split
   ceilings        r_max = sqrt(reliability) from the measurement noise, and against a different experiment
@@ -21,7 +22,8 @@ Tier B, orderings: Spearman within every database (tiers A and B), globally, wit
 BAPPS: 2AFC agreement with the judges (mean of the six validation sets, human ceiling) and JND average precision
 Ranking A -> B (several models): Spearman over the models between their tier-A correlation and their correlation on
 each database of tier B
-Groups (optional): models indistinguishable from the best of every column (paired bootstrap, one-sided, Holm, 0.05)
+Groups (optional): models indistinguishable from the best of every column (paired bootstrap, one-sided, Holm, 0.05),
+  without the three combinations trained on tier A
 """
 import importlib, importlib.util, inspect, json, os, sys, time
 
@@ -78,9 +80,25 @@ def _median(v):
     return float(np.nanmedian(v)) if np.isfinite(v).any() else np.nan
 
 
-def _ceil(G, lab, C, rng):
-    out = []
-    for g in G:
+def _agg(v, types=None, f=np.nanmedian):
+    """f over the distortion types of f over the cells of each type, so that a type with many levels does not count
+    more than a type with one (paper, Sec. 4.1). Without types, f over all the values."""
+    v = np.asarray(v, float)
+    if types is None:
+        return float(f(v)) if np.isfinite(v).any() else np.nan
+    t = np.asarray(types)
+    per = [f(v[t == k]) for k in dict.fromkeys(t) if np.isfinite(v[t == k]).any()]
+    return float(f(np.asarray(per))) if per else np.nan
+
+
+def _types(G):
+    """Distortion type (canonical type, or the type of its database) of every cell in G."""
+    return [g.canon_or_type.iloc[0] for g in G]
+
+
+def _ceil(G, lab, C, rng, types=None):
+    out, ty = [], []
+    for i, g in enumerate(G):
         if lab:
             kt = pd.factorize(g.database + '|' + g.canon_or_type)[0]
             kp = pd.factorize(g.database + '|' + g.photo + '|' + g.canon_or_type)[0]
@@ -88,19 +106,19 @@ def _ceil(G, lab, C, rng):
         else:
             r = reliability_noise(g.response.values, g.se_imp.values)
         if np.isfinite(r):
-            out.append(np.sqrt(max(r, 0)))
-    return float(np.median(out)) if out else np.nan
+            out.append(np.sqrt(max(r, 0))); ty.append(types[i] if types else None)
+    return _agg(out, ty if types else None, np.median) if out else np.nan
 
 
 def components(d, names, ceilings=True, seed=0):
     """Global, type and cell components (Spearman / Pearson) and their ceilings on the rows d."""
     C = load_json('ceilings.json'); rng = np.random.default_rng(seed); out = {}
     for how, by in (('global', None), ('type', 'canon_or_type'), ('cell', 'cell')):
-        G = _groups(d, by)
-        r = dict(n_groups=len(G), metrics={m: dict(spearman=_median([spearman(g[m], g.response) for g in G]),
-                                                   pearson=_median([pearson(g[m], g.response) for g in G])) for m in names})
+        G = _groups(d, by); T = _types(G) if by == 'cell' else None      # cells: every type weighs the same
+        r = dict(n_groups=len(G), metrics={m: dict(spearman=_agg([spearman(g[m], g.response) for g in G], T),
+                                                   pearson=_agg([pearson(g[m], g.response) for g in G], T)) for m in names})
         if ceilings:
-            r.update(r_max=_ceil(G, False, C, rng), r_max_lab=_ceil(G, True, C, rng))
+            r.update(r_max=_ceil(G, False, C, rng, T), r_max_lab=_ceil(G, True, C, rng, T))
         out[how] = r
     return out
 
@@ -118,20 +136,20 @@ def ci_global(d, m, n_boot, seed=0):
 def observer_pct(d, m):
     """Percentage of the cells (>= 5 images of d) in which the model reaches the single observer of the cell."""
     C = load_json('ceilings.json'); n = d.database.map(C['n_observers']).fillna(C['n_observers_default'])
-    reach = []
+    reach, ty = [], []
     for _, g in d.assign(_n=n).groupby('cell'):
         if len(g) >= MIN:
             h, r = single_observer(g.response, g.se_imp, g._n), spearman(g[m], g.response)
             if np.isfinite(h) and np.isfinite(r):
-                reach.append(float(r >= h))
-    return float(np.mean(reach)) if reach else np.nan
+                reach.append(float(r >= h)); ty.append(g.canon_or_type.iloc[0])
+    return _agg(reach, ty, np.nanmean) if reach else np.nan
 
 
 def _stats(g, m):
     if len(g) < MIN:
         return None
     return dict(n_img=int(len(g)), n_photo=int(g.photo.nunique()), databases=sorted(g.database.unique()),
-                globl=spearman(g[m], g.response), cell=_median([spearman(h[m], h.response) for h in _groups(g, 'cell')]))
+                globl=spearman(g[m], g.response), cell=_agg([spearman(h[m], h.response) for h in _groups(g, 'cell')], _types(_groups(g, 'cell'))))
 
 
 def clean_mask(A, dbs, photos_of):
@@ -174,8 +192,8 @@ def tier_B(d, names, training):
     for db, g in d.groupby('database'):
         r = {'n_img': int(len(g)), 'tier': g.tier.iloc[0]}
         for how, by in (('global', None), ('type', 'canon_or_type'), ('cell', 'cell')):
-            G = _groups(g, by)
-            r[how] = {m: _median([spearman(h[m], h.response) for h in G]) for m in names}
+            G = _groups(g, by); T = _types(G) if by == 'cell' else None
+            r[how] = {m: _agg([spearman(h[m], h.response) for h in G], T) for m in names}
         r['trained_on_it'] = [m for m in names if db in training[m]]
         out[db] = r
     return out
@@ -223,15 +241,17 @@ def _groups_of_columns(A, d, S2, SJ, names, B):
 
     def grouped(F, by):
         X = {m: F[m].values for m in names}; y = F.response.values; G = F[by].astype(str).values
+        TY = F.canon_or_type.astype(str).values if by == 'cell' else None
 
         def score(idx):
-            g = G[idx]; out = {m: [] for m in names}
+            g = G[idx]; out = {m: [] for m in names}; ty = []
             for k in np.unique(g):
                 ii = idx[g == k]
                 if len(ii) >= MIN:
+                    ty.append(TY[ii[0]] if TY is not None else None)
                     for m in names:
                         out[m].append(spearman(X[m][ii], y[ii]))
-            return {m: _median(v) for m, v in out.items()}
+            return {m: _agg(v, ty if TY is not None else None) for m, v in out.items()}
         return score
     A = A.reset_index(drop=True)
     cols['A:global'] = (len(A), corr_col(A), A.photo.values)
@@ -364,7 +384,8 @@ def evaluate_scores(scores, names=None, split='test', trained_on=None, n_boot=20
                                                    [res['B']['bapps_2afc']['mean'][m] for m in names])}
         res['ranking_A_to_B'] = rk
     if groups:
-        res['groups'] = _groups_of_columns(A, d, S2, SJ, names, n_boot_groups)
+        # as in the paper, the groups leave out the three combinations trained on tier A (your models are kept)
+        res['groups'] = _groups_of_columns(A, d, S2, SJ, [m for m in names if m not in TRAINED], n_boot_groups)
     return res
 
 

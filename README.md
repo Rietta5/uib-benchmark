@@ -5,21 +5,21 @@ Code and labels of the paper
 > N. Alabau-Bosque, J. Vila-Tomás, P. Hernández-Cámara, P. Daudén-Oliver, R. Santos-Rodríguez, A. Hepburn, V. Laparra. *The Unified IQA Benchmark: a common scale, ceilings and
 > evaluation by components for full-reference image quality databases.* Displays (submitted), 2026. arXiv: [forthcoming].
 
-The UIB joins 14 subjective full-reference image-quality databases and BAPPS into one table with two tiers of
+The UIB joins 14 subjective full-reference image-quality datasets and BAPPS into one table with two tiers of
 comparability, and proposes a protocol to test a model on it. This repository lets you
 
-1. **build the UIB**: download every database from its original source, verify it and load it with its labels,
+1. **build the UIB**: download every dataset from its original source, verify it and load it with its labels,
    tier A on the common JOD scale and tier B as orderings;
 2. **test a model** with the protocol of the paper, and compare it with the 21 metrics and the three trained
    combinations of the paper, whose scores are included.
 
-**No image and no score of the databases is redistributed here** except our own labels (alignment, cells, splits).
-The downloader fetches each database from its authors (or from a public mirror when the original server is down or needs
-a browser), prints its terms of use, and converts it locally. The databases keep their own licenses (see below).
+**No image and no score of the datasets is redistributed here** except our own labels (alignment, cells, splits).
+The downloader fetches each dataset from its authors (or from a public mirror when the original server is down or needs
+a browser), prints its terms of use, and converts it locally. The datasets keep their own licenses (see below).
 
 ```bash
 pip install -e .                       # Python >= 3.9: numpy, pandas, scipy, pillow
-uib info                               # databases, licenses, what is in your cache
+uib info                               # datasets, licenses, what is in your cache
 uib download                           # everything (about 25 GB of archives); or --db tid2013,csiq
 uib evaluate --metric examples/psnr_metric.py:psnr_distance
 uib baselines                          # the metrics of the paper with the same protocol
@@ -27,18 +27,18 @@ uib baselines                          # the metrics of the paper with the same 
 
 ## What the UIB is
 
-**Tier A, one scale.** Databases whose scores have a true zero at the undistorted photograph and several distortion
+**Tier A, one scale.** Datasets whose scores have a true zero at the undistorted reference and several distortion
 amplitudes are put on the JOD scale of UPIQ (Mikhailiuk et al. 2021), where TID2013 and LIVE were realigned with
-cross-database comparisons and the photograph is at 0 JOD. Because the zero is shared, the only unknown of another
-database is its unit: `R = a s`, with `s` its released score. `a` is fitted on the distortion types it shares with
+cross-dataset comparisons and the reference is at 0 JOD. Because the zero is shared, the only unknown of another
+dataset is its unit: `R = β s`, with `s` its released score. `β` is fitted on the distortion types it shares with
 TID2013 at equal RMSE on the released images (RAID at equal appearance of its maximum noise, CID:GD through the
 rotations of RAID at equal angle). Tier-A data can be pooled across databases.
 
-**Tier B, orderings.** Databases without a zero or without a common unit keep only their orderings: correlations within
-each database, never pooled. They are an external test of what is learnt or selected on tier A, with other scales,
+**Tier B, orderings.** Datasets without a zero or without a common unit keep only their orderings: correlations within
+each dataset, never pooled. They are an external test of what is learnt or selected on tier A, with other scales,
 protocols and distortions.
 
-| Database | Level | Images | Refs | Types | Score | ppd | a |
+| Dataset | Tier | Images | Refs | Types | Score | ppd | β |
 |---|---|---:|---:|---:|---|---:|---:|
 | TID2013 | A | 3 000 | 25 | 24 | JOD (UPIQ) | 31 | UPIQ |
 | LIVE | A | 779 | 29 | 5 | JOD (UPIQ) | 30 | UPIQ |
@@ -59,45 +59,45 @@ protocols and distortions.
 
 `uib.load_alignment()` gives the factors with their 95% intervals and the validation on LIVE.
 
-**Images as released.** Every database is used at the size its authors released, without resampling: the viewing
+**Images as released.** Every dataset is used at the size its authors released, without resampling: the viewing
 distance differs between experiments and is explained, not corrected. The column `ppd` holds the pixels per degree of
 the experiment (empty when it was not controlled, as in crowdsourcing); a model receives it, or 32 when unknown. CID:IQ
 at 50 and 100 cm are the same images seen from two distances. `--sizes 0.5,1,2` tests a model at other sizes.
 
 **Cells.** A cell is one distortion type at one amplitude level. On tier A the levels of a canonical type shared by
-several databases are merged when their RMSE agrees within a factor 1.2 (two levels of the same database are never
-merged), so a cell pools photographs of several experiments. Within a cell only the image changes.
+several datasets are merged when their RMSE agrees within a factor 1.2 (two levels of the same dataset are never
+merged), so a cell pools references of several experiments. Within a cell only the image changes.
 
-**Splits by photograph.** The same Kodak photograph appears in TID2013, TID2008, RAID and LIVE, and 23 photographs of
-CID:GD are those of CID:IQ: the column `photo` identifies photographs across databases and the 80/20 train/test split is
-a hash of it, so a photograph never appears on both sides. BAPPS keeps its official split.
+**Splits by reference.** The same Kodak reference appears in TID2013, TID2008, RAID and LIVE, and 23 references of
+CID:GD are those of CID:IQ: the column `photo` identifies references across datasets and the 80/20 train/test split is
+a hash of it, so a reference never appears on both sides. BAPPS keeps its official split.
 
 **Ceilings.** The measurement noise limits any correlation: reliability = 1 − mean(se²)/var(R), r_max = √reliability
-(median over groups). Where a database releases no error (CSIQ, PieAPP, KonFiG-IQA, CID:GD) it is imputed as k sd(R).
+(median over groups). Where a dataset releases no error (CSIQ, PieAPP, KonFiG-IQA, CID:GD) it is imputed as k sd(R).
 A second ceiling adds the disagreement between experiments measured on every anchor between databases.
 
 Label columns (`uib.load_labels()`): `database, tier, image, reference, ref_id, photo, type, canon_type` (the name of
 the TID2013 type when the distortion is the same), `level, rmse` (on the released pixels), `response` (tier A: JOD,
 larger = worse; tier B: the native score oriented so that larger = worse), `response_native, se, se_native,
-ppd_native, ppd_known, ppd, split, cell, microcell` (database × type × level), and, added on loading, `canon_or_type`
+ppd_native, ppd_known, ppd, split, cell, microcell` (dataset × type × level), and, added on loading, `canon_or_type`
 and `se_imp` (standard error, imputed where missing).
 
 ## Downloading
 
 ```bash
 uib download                               # everything except the BAPPS training split
-uib download --tier A                     # only tier A (8 databases); --tier B: tier B and BAPPS
+uib download --tier A                     # only tier A (8 datasets); --tier B: tier B and BAPPS
 uib download --db cidiq                    # aliases: cidiq = cidiq_50,cidiq_100; upiq = tid2013,live
 uib download --db tid2013 --archive ~/Downloads/upiq_dataset.zip   # a local archive or folder (manual steps)
 uib download --root /data/uib              # or export UIB_ROOT=/data/uib (default ~/.cache/uib)
 ```
 
-For each database the downloader tries the official source, then a mirror; checks the archive hash when known; writes
+For each dataset the downloader tries the official source, then a mirror; checks the archive hash when known; writes
 every image named in the labels as PNG with the decoded pixels of the source; checks that no file is missing and that
-the pixels of 8 files per database equal ours; and writes `COMPLETE.json`. If no source works it says what to do by
+the pixels of 8 files per dataset equal ours; and writes `COMPLETE.json`. If no source works it says what to do by
 hand and continues. Archives stay in `<root>/_downloads` (`--delete-archives` to remove them).
 
-| Database | Source | License or terms |
+| Dataset | Source | License or terms |
 |---|---|---|
 | TID2013, LIVE | UPIQ, doi:10.17863/CAM.68372 (mirror: pyiqa on Hugging Face) | CC BY 4.0 (UPIQ); cite TID2013; LIVE copyright notice |
 | KADID-10k | database.mmsp-kn.de (mirror: pyiqa) | free for research |
@@ -113,8 +113,8 @@ hand and continues. Archives stay in `<root>/_downloads` (`--delete-archives` to
 | CCEID | Zenodo 10.5281/zenodo.17415198 | CC BY 4.0 |
 | BAPPS | PerceptualSimilarity (S3 of its authors) | BSD 2-Clause |
 
-`uib download` prints the full terms and citation of each database before fetching it. You must respect them and cite
-the databases you use. The converted cache is for your own use: do not redistribute it.
+`uib download` prints the full terms and citation of each dataset before fetching it. You must respect them and cite
+the datasets you use. The converted cache is for your own use: do not redistribute it.
 
 Manual steps you may need: the Cambridge repository of UPIQ may need a browser (the pyiqa mirror is then used, same
 pixels); TID2008 is a `.rar` (extracted with `unrar`, `unar`, `7z` or `bsdtar` if installed, otherwise the mirror);
@@ -140,8 +140,8 @@ uib evaluate --metric ... --out mine.json --resume                       # conti
 uib scores scores.csv --trained-on "mine=kadid10k"                      # distances computed elsewhere
 ```
 
-The two tiers can be downloaded and evaluated apart: `--tier A` scores only the 8 databases of tier A and computes
-only its protocol, `--tier B` only the orderings. Tier B also gives the orderings within the databases of tier A that
+The two tiers can be downloaded and evaluated apart: `--tier A` scores only the 8 datasets of tier A and computes
+only its protocol, `--tier B` only the orderings. Tier B also gives the orderings within the datasets of tier A that
 are in the cache, and the ranking A -> B needs both tiers. Pairs whose images are not in the cache are skipped.
 
 The distances are saved while they are computed (every minute, and on an error or Ctrl-C) and before the protocol
@@ -160,19 +160,21 @@ The protocol (Sec. 4.1 of the paper). Correlations are Spearman or Pearson, neve
 
 * **Splits.** The test split by default (`--split all` for every image if you did not train on the UIB).
 * **Contamination.** Declare what your model was trained or tuned on (`--trained-on`); the metrics of the paper carry
-  their own. Results on those databases are flagged, and the column *without its data* evaluates the model on all the
-  images of tier A that it did not see, without its databases and without their photographs wherever they appear.
+  their own. Results on those datasets are flagged, and the column *without its data* evaluates the model on all the
+  images of tier A that it did not see, without its datasets and without their references wherever they appear.
   *Common* is the set that none of the 21 metrics saw (KonFiG-IQA and CID:GD).
-* **Components.** Over all the images (*global*, with a 95% interval resampling photographs), with the same weight for
+* **Components.** Over all the images (*global*, with a 95% interval resampling references), with the same weight for
   every distortion type (*weighted*), between the mean responses of the cells, within a type and within a cell.
+  Within a cell, the median over the distortion types of the median over the cells of each type, so that a type with
+  many levels does not count more than a type with one.
 * **A single observer, cell by cell.** The percentage of the cells in which the model reaches the single observer of
-  the cell.
+  the cell, with the same weight for every distortion type.
 * **Ceilings** of every component, from the noise and against a different experiment, also per database.
-* **Tier B.** Spearman within each database (globally, within type and within cell), BAPPS 2AFC agreement (mean of
+* **Tier B.** Spearman within each dataset (globally, within type and within cell), BAPPS 2AFC agreement (mean of
   the six validation sets, with the human ceiling) and JND average precision; and, with several models, how well the
-  ranking of the models on tier A predicts their ranking on each database of tier B.
+  ranking of the models on tier A predicts their ranking on each dataset of tier B.
 * **Groups** (`--groups`, slow): the models indistinguishable from the best of every column (paired bootstrap of the
-  difference resampling photographs, or BAPPS triplets and pairs, one-sided, Holm, α = 0.05).
+  difference resampling references, or BAPPS triplets and pairs, one-sided, Holm, α = 0.05).
 
 By default your model is compared with the 21 metrics of the paper (PSNR, SSIM, MS-SSIM, FSIM, VIF, ColorVideoVDP,
 NLPD 2016 and 2017, LPIPS, LPIPS-VGG, DISTS, PerceptNet and its bio-fitted version, GMSD, VSI, MAD, CW-SSIM, ST-LPIPS,
@@ -181,7 +183,7 @@ and on BAPPS are in `uib/data/metrics.csv.gz` (`--no-baselines` to leave them ou
 gives their tables.
 
 **Reproducing the paper.** Fed the scores of the paper, this protocol gives the values of its benchmark tables exactly
-(all correlations, weighted correlations, observer counts, *without its data*, *common*, per database, BAPPS, and the
+(all correlations, weighted correlations, observer counts, *without its data*, *common*, per dataset, BAPPS, and the
 groups); the 95% intervals and the ceilings against a different experiment are Monte Carlo and agree within their
 resampling noise.
 
@@ -191,7 +193,7 @@ resampling noise.
 2. Never pool tier-B databases: their scales have arbitrary offsets and units.
 3. Report the components next to their ceilings: global correlations are dominated by the distortion type and
    amplitude, the cell asks whether the model knows which images are more sensitive.
-4. Split by photograph (`split`) if you train or tune anything on UIB data, and declare your training data.
+4. Split by reference (`split`) if you train or tune anything on UIB data, and declare your training data.
 5. Feed the images at the angular size of the experiment, with the given `ppd`, and use `--sizes` to test how your
    model depends on scale rather than resizing to a fixed input.
 
@@ -210,8 +212,8 @@ tools/        maintainers: build_package_data.py, verify_against_paper.py, verif
 ## License and citation
 
 The code, our labels (alignment, cells, splits, CIFAR-30 responses) and the precomputed metric scores are under the
-MIT license (`LICENSE`). **Each database keeps its own license and terms**, listed
-above and printed by `uib download`; cite the databases you use as well as the UIB paper:
+MIT license (`LICENSE`). **Each dataset keeps its own license and terms**, listed
+above and printed by `uib download`; cite the datasets you use as well as the UIB paper:
 
 ```bibtex
 @article{alabau2026uib,
