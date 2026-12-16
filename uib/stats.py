@@ -48,10 +48,11 @@ def reliability_noise(R, se):
     return float(1 - np.mean(se ** 2) / np.var(R, ddof=1))
 
 
-def reliability_experiments(R, se, kt, kp, s_u, s_v, s_a, B=50, rng=None):
+def reliability_experiments(R, se, kt, kp, s_u, s_v, s_a, B=2000, rng=None):
     """Reliability against a different experiment (paper, Sec. 3.4): 1 - E[var(err)] / var(R), err = R (exp(u + v) - 1)
     + a + e, u ~ N(0, s_u) per database x type (labels kt), v ~ N(0, s_v) and a ~ N(0, s_a) per database x photograph x
-    type (labels kp), e ~ N(0, se)."""
+    type (labels kp), e ~ N(0, se). B draws: with 50 the median over cells of its square root is biased low (0.82 instead
+    of 0.84 within the test cells of tier A), from 500 on it is stable."""
     R, se = np.asarray(R, float), np.asarray(se, float)
     if len(R) <= 4 or np.var(R, ddof=1) <= 0:
         return np.nan
