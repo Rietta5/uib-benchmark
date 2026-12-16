@@ -13,8 +13,9 @@ comparability, and proposes a protocol to test a model on it. This repository le
 2. **test a model** with the protocol of the paper, and compare it with the 21 metrics and the three trained
    combinations of the paper, whose scores are included.
 
-**No image and no score of the datasets is redistributed here** except our own labels (alignment, cells, splits).
-The downloader fetches each dataset from its authors (or from a public mirror when the original server is down or needs
+**No image of the datasets is redistributed here.** The labels include the scores of each dataset (`response_native`,
+and `se` where the authors release it) and their values on the common scale, which keep the license and terms of
+their dataset. The downloader fetches each dataset from its authors (or from a public mirror when the original server is down or needs
 a browser), prints its terms of use, and converts it locally. The datasets keep their own licenses (see below).
 
 ```bash
@@ -212,8 +213,8 @@ tools/        maintainers: build_package_data.py, verify_against_paper.py, verif
 ## License and citation
 
 The code, our labels (alignment, cells, splits, CIFAR-30 responses) and the precomputed metric scores are under the
-MIT license (`LICENSE`). **Each dataset keeps its own license and terms**, listed
-above and printed by `uib download`; cite the datasets you use as well as the UIB paper:
+MIT license (`LICENSE`). The scores of each dataset in `labels.csv.gz` are not ours: **they keep the license and terms
+of their dataset**, listed above and printed by `uib download`; cite the datasets you use as well as the UIB paper:
 
 ```bibtex
 @article{alabau2026uib,

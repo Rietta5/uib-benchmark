@@ -3,7 +3,7 @@
 Cache layout (root = $UIB_ROOT, or ~/.cache/uib):
   <root>/<database>/images/<file>       images as released by their authors (PNG, same names as in the labels)
   <root>/<database>/COMPLETE.json       written after a verified conversion
-  <root>/<database>/labels.csv          only for databases whose scores are not public (CID:GD): computed locally
+  <root>/<database>/labels.csv          only for databases whose scores are not public (none since CID:GD became public): computed locally
   <root>/bapps/<task>_<split>_<subset>.npz and bapps_2afc.csv, bapps_jnd.csv (patches of BAPPS)
   <root>/_downloads/                    downloaded archives (can be deleted after conversion)
 """
